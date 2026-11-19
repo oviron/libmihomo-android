@@ -8,7 +8,8 @@
 #   ANDROID_NDK — path to NDK 28+ (e.g. $ANDROID_HOME/ndk/28.0.13004108)
 #
 # Optional:
-#   GO_TAGS — default "with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp" (the release set)
+#   GO_TAGS — default "with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp,http2legacy" (the release set;
+#             http2legacy keeps the HTTP/2 client of x/net that MASQUE over HTTP/2 needs on Go 1.27)
 #   GO_LDFLAGS — default "-w -s"
 #   ABIS — space-separated list, default "arm64-v8a armeabi-v7a x86_64"
 
@@ -22,7 +23,7 @@ cd "$(dirname "$0")"
 # no_fake_tcp drops Hysteria's faketcp transport, which needs raw sockets
 # (root) and cannot work in an app; a proxy that uses it loads and its dial
 # fails, as it did without root.
-GO_TAGS="${GO_TAGS:-with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp}"
+GO_TAGS="${GO_TAGS:-with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp,http2legacy}"
 # Reproducible-build flags: -buildid= zeros Go's build ID; -trimpath strips
 # absolute source paths from the binary so the same source tree on different
 # checkout directories produces byte-identical output. Together with a fixed
