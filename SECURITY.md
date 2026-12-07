@@ -2,11 +2,13 @@
 
 ## Reporting a vulnerability
 
-Send a private report to **awdonkin@gmail.com** with subject prefix
-`[libmihomo-android security]`. PGP-encrypt to fingerprint
-`1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033` if the issue is sensitive
-(public key in `oviron-signing.pub.asc`). For coordinated disclosure GitHub
-security advisories are also accepted: https://github.com/oviron/libmihomo-android/security/advisories/new.
+Report vulnerabilities privately through **GitHub Private Security Advisories**:
+https://github.com/oviron/libmihomo-android/security/advisories/new
+
+GitHub Security Advisories provide a private, HTTPS-encrypted channel and
+coordinated disclosure without relying on RSA-4096 PGP email encryption. If you
+cannot access GitHub, contact **awdonkin@gmail.com** with subject prefix
+`[libmihomo-android security]` to arrange an alternative channel.
 
 ## Response SLA
 

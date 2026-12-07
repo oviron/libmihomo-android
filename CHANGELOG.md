@@ -8,6 +8,34 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.15] — 2026-12-07
+
+### Security
+- Replaced `godebug default=go1.20` in `src/main/jni/core/go.mod` with explicit
+  modern crypto defaults (`tlsmlkem=1`, `tlssecpmlkem=1`, `tlssha1=0`,
+  `rsa1024min=1`, `x509sha256skid=1`), enabling Go stdlib `crypto/tls` hybrid
+  post-quantum TLS key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`,
+  `SecP384r1MLKEM1024`) and Go 1.26 `crypto/x509` defaults (including rejecting
+  certificates with negative serial numbers) while preserving classical
+  key-exchange fallback for existing servers
+  ([#46](https://github.com/oviron/libmihomo-android/issues/46)).
+- Exported the hardened OpenPGP signing key `4A94DA488A4C5033` to
+  `oviron-signing.pub.asc` (SHA-512/SHA-384/SHA-256 and AES-256 preferences,
+  key expiration set) and updated `SECURITY.md` to make GitHub Private Security
+  Advisories the primary reporting channel
+  ([#47](https://github.com/oviron/libmihomo-android/issues/47)).
+- Bumped `github.com/gobwas/ws` to `v1.5.0` (GO-2026-6940).
+- Pinned all GitHub Actions in `.github/workflows/ci.yml` (including
+  `gitleaks/gitleaks-action`) to full 40-character commit SHAs.
+
+### Added
+- `CONTRIBUTING.md` (requiring DCO `git commit -s`) and `CODE_OF_CONDUCT.md`
+  (Contributor Covenant).
+
+Bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo) (`v1.19.34`),
+JNI/facade surface, and `bridgeABI` (`3`) unchanged; all three ABIs rebuild clean
+and export the expected 11 symbols.
+
 ## [0.3.14] — 2026-11-15
 
 ### Changed

@@ -2,9 +2,16 @@ module github.com/oviron/libmihomo-android
 
 go 1.26.0
 
-// Keep runtime GODEBUG defaults at the go1.20 level upstream mihomo declares,
-// so raising the go line for x/net and x/text fixes changes no TLS/net behavior.
-godebug default=go1.20
+// Enable hybrid post-quantum TLS key exchange (X25519MLKEM768, SecP256r1MLKEM768,
+// SecP384r1MLKEM1024) and modern X.509 / TLS defaults while keeping classical
+// fallback for servers without ML-KEM.
+godebug (
+	tlsmlkem=1
+	tlssecpmlkem=1
+	tlssha1=0
+	rsa1024min=1
+	x509sha256skid=1
+)
 
 require (
 	github.com/metacubex/mihomo v1.19.34
