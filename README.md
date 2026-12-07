@@ -40,13 +40,14 @@ The Kotlin facade exposes a small, typed API around mihomo's Go `//export` bound
 
 ## What's in each release
 
-Each `v*` tag attaches four files to its GitHub Release:
+Each `v*` tag attaches five files to its GitHub Release:
 
 | File | Description |
 | :--- | :--- |
 | `libmihomo-android-vX.Y.Z.aar` | Android library, all three ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) plus the Kotlin facade |
 | `libmihomo-android-vX.Y.Z.aar.sha256` | SHA-256 checksum |
-| `libmihomo-android-vX.Y.Z.aar.asc` | GPG detached signature |
+| `libmihomo-android-vX.Y.Z.aar.sig` | Hybrid Ed25519 + ML-DSA-65 (FIPS 204) detached signature |
+| `libmihomo-android-vX.Y.Z.aar.asc` | GPG detached signature (kept for transition compatibility) |
 | `libmihomo-android-vX.Y.Z.metadata.json` | Machine-readable manifest: bundled mihomo version, `bridgeABI`, ABIs, AAR SHA-256 |
 
 Verify before consuming:
@@ -54,20 +55,23 @@ Verify before consuming:
 ```sh
 sha256sum -c libmihomo-android-vX.Y.Z.aar.sha256
 
-# One-time: import maintainer public key from this repo
+# Hybrid post-quantum signature (Ed25519 + ML-DSA-65; requires Go 1.27+)
+(cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-vX.Y.Z.aar)
+
+# OpenPGP signature (transition compatibility; one-time key import)
 gpg --import oviron-signing.pub.asc
 gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 # Expected: Good signature from "oviron <awdonkin@gmail.com>"
 ```
 
-Public key fingerprint: `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
+Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.15)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.16)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
-| `v0.3.15` – `v0.3.14` | `v1.19.34` | 3 |
+| `v0.3.16` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
 | `v0.3.11` – `v0.3.6` | `v1.19.32` | 3 |
 | `v0.3.5` – `v0.3.4` | `v1.19.31` | 3 |
@@ -106,7 +110,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.15"
+val mihomoVersion = "0.3.16"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -205,7 +209,7 @@ Clash.stopTun()
 | `updateDNS(servers)` | Updates the system DNS fallback list (comma-separated IPs). |
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.15`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.16`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
