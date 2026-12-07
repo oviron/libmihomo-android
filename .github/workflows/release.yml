@@ -97,6 +97,20 @@ jobs:
               libmihomo-android-${{ github.ref_name }}.aar
           ls -la
 
+      - name: Hybrid sign (Ed25519 + ML-DSA-65)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          AAR_ED25519_KEY: ${{ secrets.AAR_ED25519_KEY }}
+          AAR_MLDSA65_KEY: ${{ secrets.AAR_MLDSA65_KEY }}
+        run: |
+          if [ -z "$AAR_ED25519_KEY" ] || [ -z "$AAR_MLDSA65_KEY" ]; then
+            echo "::error::AAR_ED25519_KEY and AAR_MLDSA65_KEY secrets must be set"
+            exit 1
+          fi
+          (cd tools/sign-aar && go run . -sign -pub ../../oviron-signing-hybrid.pub "../../dist/libmihomo-android-${{ github.ref_name }}.aar")
+          (cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub "../../dist/libmihomo-android-${{ github.ref_name }}.aar")
+          ls -la dist/
+
       - name: Upload artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -105,6 +119,7 @@ jobs:
             dist/libmihomo-android-*.aar
             dist/libmihomo-android-*.aar.sha256
             dist/libmihomo-android-*.aar.asc
+            dist/libmihomo-android-*.aar.sig
             dist/libmihomo-android-*.metadata.json
 
   release:
@@ -142,15 +157,15 @@ jobs:
       - name: Flatten artifacts
         run: |
           mkdir -p release
-          find artifacts -type f \( -name '*.aar' -o -name '*.aar.sha256' -o -name '*.aar.asc' -o -name '*.metadata.json' \) \
+          find artifacts -type f \( -name '*.aar' -o -name '*.aar.sha256' -o -name '*.aar.asc' -o -name '*.aar.sig' -o -name '*.metadata.json' \) \
             -exec cp {} release/ \;
           ls -la release/
 
-      - name: Assert release contains 4 files (aar + sha256 + asc + metadata.json)
+      - name: Assert release contains 5 files (aar + sha256 + asc + sig + metadata.json)
         run: |
           COUNT=$(/usr/bin/find release -type f | wc -l | tr -d ' ')
-          if [ "$COUNT" -ne 4 ]; then
-            echo "Expected 4 release files, got $COUNT:" >&2
+          if [ "$COUNT" -ne 5 ]; then
+            echo "Expected 5 release files, got $COUNT:" >&2
             /usr/bin/find release -type f >&2
             exit 1
           fi

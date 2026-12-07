@@ -2,8 +2,8 @@
 
 Bus-factor mitigation document. If the primary maintainer (oviron) goes silent
 for 60+ days, fork this repo and continue using these instructions. Everything
-needed is in the repo — no out-of-band secrets except the GPG private key,
-which any successor can rotate.
+needed is in the repo — no out-of-band secrets except the GPG private key and
+hybrid signing seeds, which any successor can rotate.
 
 ## Build environment
 
@@ -58,8 +58,10 @@ Tags matching `v*` trigger the `release.yml` workflow:
 3. Runs `./build-native.sh` — produces `libclash.so` for all three ABIs.
 4. Runs `./gradlew :assembleRelease` — packages the `.aar` (bundled stub + 3 `.so`).
 5. Renames the artifact to `libmihomo-android-<tag>.aar`, generates SHA-256.
-6. GPG-signs the `.aar` (detached, armored) with the maintainer key — public key in `oviron-signing.pub.asc`.
-7. Creates a GitHub Release with three files attached (`.aar`, `.aar.sha256`, `.aar.asc`).
+6. GPG-signs the `.aar` (`.aar.asc`) and hybrid-signs it with Ed25519 +
+   ML-DSA-65 (`.aar.sig` via `tools/sign-aar` and `oviron-signing-hybrid.pub`).
+7. Creates a GitHub Release with five files attached (`.aar`, `.aar.sha256`,
+   `.aar.asc`, `.aar.sig`, `.metadata.json`).
 
 Cut a release manually:
 
@@ -133,6 +135,27 @@ fetch it independently of the repo:
 ```sh
 gpg --keyserver keys.openpgp.org --send-keys 4A94DA488A4C5033
 ```
+
+## Hybrid signing keys (Ed25519 + ML-DSA-65)
+
+Release `.aar` artifacts are also signed with a hybrid Ed25519 + ML-DSA-65
+(FIPS 204) keypair via `tools/sign-aar`. The public keys live in
+`oviron-signing-hybrid.pub`, and the 32-byte base64 seeds live in GitHub Actions
+secrets `AAR_ED25519_KEY` and `AAR_MLDSA65_KEY`.
+
+To rotate or provision for a fork before cutting a release tag:
+
+1. Generate a fresh keypair into a temporary directory:
+   ```sh
+   (cd tools/sign-aar && go run . -gen-dir /tmp/aar-keys)
+   ```
+2. Upload the seeds to GitHub Actions secrets without printing them:
+   ```sh
+   gh secret set AAR_ED25519_KEY --repo <owner>/libmihomo-android < /tmp/aar-keys/ed25519.seed
+   gh secret set AAR_MLDSA65_KEY --repo <owner>/libmihomo-android < /tmp/aar-keys/mldsa65.seed
+   ```
+3. Copy `/tmp/aar-keys/oviron-signing-hybrid.pub` to the repository root,
+   remove `/tmp/aar-keys`, and commit `oviron-signing-hybrid.pub`.
 
 ## Verifying releases at build time
 

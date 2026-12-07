@@ -141,6 +141,18 @@ jobs:
         working-directory: src/main/jni/core
         run: go test -race ./dnsquery/ ./selection/ ./grouptest/
 
+      - name: go test (tools/sign-aar)
+        working-directory: tools/sign-aar
+        run: |
+          out=$(gofmt -d .)
+          if [ -n "$out" ]; then
+            echo "$out"
+            echo "::error::run 'gofmt -w' on tools/sign-aar"
+            exit 1
+          fi
+          go vet ./...
+          go test -race ./...
+
       - name: Build libclash.so for all ABIs
         env:
           ANDROID_NDK: ${{ env.ANDROID_NDK_PATH }}

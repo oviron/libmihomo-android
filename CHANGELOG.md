@@ -8,6 +8,26 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.16] — 2026-12-07
+
+### Security
+- Added hybrid **Ed25519 + ML-DSA-65** (FIPS 204) detached release signatures
+  (`libmihomo-android-vX.Y.Z.aar.sig`) generated with Go 1.27 stdlib
+  `crypto/ed25519` and `crypto/mldsa` via `tools/sign-aar`, with public keys
+  committed in `oviron-signing-hybrid.pub`
+  ([#48](https://github.com/oviron/libmihomo-android/issues/48)).
+- Kept OpenPGP RSA-4096 `.aar.asc` detached signatures alongside `.aar.sig` for
+  transition compatibility.
+
+### Changed
+- Updated `.github/workflows/release.yml` to sign and verify `.aar.sig` and
+  publish all 5 release assets (`.aar`, `.aar.sha256`, `.aar.asc`, `.aar.sig`,
+  `.metadata.json`), and added `tools/sign-aar` checks to CI.
+- Documented hybrid signature verification in `README.md` and `SECURITY.md`.
+
+Bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo) (`v1.19.34`),
+JNI/facade surface, and `bridgeABI` (`3`) unchanged.
+
 ## [0.3.15] — 2026-12-07
 
 ### Security

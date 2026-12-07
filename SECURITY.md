@@ -27,3 +27,22 @@ Issues inside upstream mihomo should be reported to that project directly.
 
 Only the latest tagged release is supported. Prerelease tags
 (`v0.X.Y-rc.N`) are not supported.
+
+## Release signing
+
+Each release `.aar` is signed with both:
+
+- **Hybrid Ed25519 + ML-DSA-65 (FIPS 204)** detached signature (`.aar.sig`),
+  verified against `oviron-signing-hybrid.pub` using `tools/sign-aar`:
+  ```sh
+  (cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-vX.Y.Z.aar)
+  ```
+- **OpenPGP RSA-4096** detached signature (`.aar.asc`), kept alongside
+  `.aar.sig` for transition compatibility and verified against
+  `oviron-signing.pub.asc` (fingerprint
+  `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`).
+
+During the transition window, bootstrap trust in `oviron-signing-hybrid.pub`
+and `tools/sign-aar` from a trusted tag or commit, or verify `.aar.asc`
+against the maintainer's OpenPGP key (`keys.openpgp.org`) alongside
+`.aar.sig` on initial verification.
