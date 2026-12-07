@@ -13,9 +13,11 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 ### Security
 - Replaced `godebug default=go1.20` in `src/main/jni/core/go.mod` with explicit
   modern crypto defaults (`tlsmlkem=1`, `tlssecpmlkem=1`, `tlssha1=0`,
-  `rsa1024min=1`, `x509sha256skid=1`), enabling Go hybrid post-quantum TLS key
-  exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) while
-  preserving classical fallback for existing servers
+  `rsa1024min=1`, `x509sha256skid=1`), enabling Go stdlib `crypto/tls` hybrid
+  post-quantum TLS key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`,
+  `SecP384r1MLKEM1024`) and Go 1.26 `crypto/x509` defaults (including rejecting
+  certificates with negative serial numbers) while preserving classical
+  key-exchange fallback for existing servers
   ([#46](https://github.com/oviron/libmihomo-android/issues/46)).
 - Exported the hardened OpenPGP signing key `4A94DA488A4C5033` to
   `oviron-signing.pub.asc` (SHA-512/SHA-384/SHA-256 and AES-256 preferences,

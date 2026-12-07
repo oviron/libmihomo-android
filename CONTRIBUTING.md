@@ -55,7 +55,7 @@ Every pull request runs `.github/workflows/ci.yml`:
 ## Pull Request Checklist
 
 - [ ] Commits signed off with `git commit -s` (DCO)
-- [ ] `go vet ./...` and `go test -race ./...` pass in `src/main/jni/core`
-- [ ] `./build-native.sh`, `./scripts/check-jni-exports.sh`, and `./gradlew :assembleRelease` succeed (when Android SDK/NDK is available)
+- [ ] Host-testable Go packages pass (`cd src/main/jni/core && go vet ./... && go test -race ./dnsquery/ ./selection/ ./grouptest/`)
+- [ ] Android JNI bridge compiles and passes (`./build-native.sh`, `./scripts/check-jni-exports.sh`, and `./gradlew :assembleRelease` when Android SDK/NDK is available)
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` for user-visible changes
 - [ ] `bridgeABI` and `EXPECTED_BRIDGE_ABI` bumped if the native boundary changed
