@@ -63,11 +63,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 Public key fingerprint: `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.14)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.15)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
-| `v0.3.14` | `v1.19.34` | 3 |
+| `v0.3.15` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
 | `v0.3.11` – `v0.3.6` | `v1.19.32` | 3 |
 | `v0.3.5` – `v0.3.4` | `v1.19.31` | 3 |
@@ -106,7 +106,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.14"
+val mihomoVersion = "0.3.15"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -205,7 +205,7 @@ Clash.stopTun()
 | `updateDNS(servers)` | Updates the system DNS fallback list (comma-separated IPs). |
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.14`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.15`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
@@ -246,4 +246,4 @@ flowchart LR
 
 Licensed under **GNU GPL-3.0** (see [LICENSE](LICENSE)). Upstream mihomo is GPL-3.0 and statically linked into `libclash.so`; per the FSF FAQ, Android apps shipping `libclash.so` are subject to GPL-3.0. If you need a permissive MIT-licensed DPI-bypass library for a proprietary Android app, see [oviron/libbyedpi-android](https://github.com/oviron/libbyedpi-android).
 
-Report bugs in GitHub Issues; for security vulnerabilities see [SECURITY.md](SECURITY.md).
+Report bugs in GitHub Issues; for security vulnerabilities see [SECURITY.md](SECURITY.md). Contributions require DCO sign-off (`git commit -s`) — see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
