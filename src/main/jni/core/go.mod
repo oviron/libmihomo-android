@@ -6,19 +6,19 @@ go 1.26.0
 // SecP384r1MLKEM1024) and modern X.509 / TLS defaults while keeping classical
 // fallback for servers without ML-KEM.
 godebug (
+	rsa1024min=1
 	tlsmlkem=1
 	tlssecpmlkem=1
 	tlssha1=0
-	rsa1024min=1
 	x509sha256skid=1
 )
 
 require (
 	github.com/metacubex/mihomo v1.19.34
-	github.com/miekg/dns v1.1.63
-	github.com/sirupsen/logrus v1.9.4
-	golang.org/x/sync v0.24.0
-	golang.org/x/sys v0.49.0
+	github.com/miekg/dns v1.1.73
+	github.com/sirupsen/logrus v1.10.2
+	golang.org/x/sync v0.25.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
@@ -142,11 +142,9 @@ require (
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/exp v0.0.0-20240904232852-e7e105dedf7e // indirect
-	golang.org/x/mod v0.41.0 // indirect
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/term v0.46.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 	golang.org/x/time v0.10.0 // indirect
-	golang.org/x/tools v0.49.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
