@@ -67,10 +67,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.16)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.17)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
+| `v0.3.17` | `v1.19.34` | 4 |
 | `v0.3.16` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
 | `v0.3.11` – `v0.3.6` | `v1.19.32` | 3 |
@@ -110,7 +111,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.16"
+val mihomoVersion = "0.3.17"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -136,6 +137,7 @@ dependencies {
 `Clash` does not load its native libraries automatically. The host app chooses *when* and *from where* to load, enabling runtime core swaps (extract another `.aar`'s `jni/<abi>/` directory and pass that path).
 
 ```kotlin
+import android.os.Build
 import io.github.oviron.libmihomo.Clash
 import io.github.oviron.libmihomo.TunInterface
 
@@ -147,10 +149,12 @@ require(Clash.bridgeABI() == Clash.EXPECTED_BRIDGE_ABI) {
     "Loaded libclash.so reports ABI ${Clash.bridgeABI()}, expected ${Clash.EXPECTED_BRIDGE_ABI}"
 }
 
-// 3. Initialize mihomo and apply a profile in one call.
+// 3. Write the profile to <home-dir>/config.yaml, then initialize mihomo and
+//    apply it in one call. "memory-limit-mb" (optional) sets the Go runtime's
+//    soft memory limit; 0 or absent leaves it unchanged.
 Clash.quickSetup(
-    initParams = """{"homeDir": "${context.filesDir}"}""",
-    setupParams = """{"profile": "$profilePath"}""",
+    initParams = """{"home-dir": "${context.filesDir}", "version": ${Build.VERSION.SDK_INT}, "memory-limit-mb": 0}""",
+    setupParams = """{"selected-map": {}}""",
 ) { result ->
     if (!result.isNullOrEmpty()) Log.e(TAG, "quickSetup failed: $result")
 }
@@ -210,8 +214,31 @@ Clash.stopTun()
 | `forceGC()` | Hints the Go runtime to run GC. |
 | `updateDNS(servers)` | Updates the system DNS fallback list (comma-separated IPs). |
 
+### Actions
+
+`invokeAction` takes `{"id": …, "method": …, "data": …}` and answers
+`{"id": …, "method": …, "data": …, "code": 0 | -1}`. A few that keep replies
+small:
+
+| Method | `data` | Reply |
+| :--- | :--- | :--- |
+| `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
+| `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of up to `N` connections from `M` (both 0..2³¹−1), most recently started first with ties in ID order, plus `connectionsTotal` and `offset`; without it, every connection as before. Each call pages a fresh snapshot. |
+| `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
+
+A list reply (`getConnections`, `getDnsQueries`) or push event over 16 MiB
+(the whole envelope) is replaced by `code: -1` and
+`data: "too_large: <method> …"`; encoding stops as soon as it passes the
+limit, and an id and method over 1 KiB get that error with an empty id. Page
+large connection lists with `limit`/`offset` instead. Other replies, such as
+`getConfig`, are sent whole at any size.
+
+A core that lacks an action answers `code: -1` with
+`data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions
+above; `Clash.load` refuses a core of another ABI.
+
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.16`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.17`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 

@@ -89,6 +89,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 | `getTraffic()` / `getTotalTraffic()` | Текущая скорость и суммарный трафик (JSON). |
 | `suspended(Boolean)` / `forceGC()` / `updateDNS(servers)` | Управление сном, сборщиком мусора Go и системным DNS. |
 
+Новые действия `getConfigSummary`, `updateGeoDatabases` и страницы
+`{"limit": N, "offset": M}` у `getConnections` описаны в
+[английском README](README.md#actions). Они есть в каждом ядре с
+`bridgeABI` 4; ядро другого ABI `Clash.load` не загрузит.
+
 ## Сборка из исходников
 
 ```sh

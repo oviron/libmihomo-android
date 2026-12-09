@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/tunnel/statistic"
+
+	"github.com/oviron/libmihomo-android/connpage"
 )
 
 const connectionsTickInterval = time.Second
@@ -19,9 +21,8 @@ var (
 	connectionsDone   chan struct{}
 )
 
-func handleGetConnections() string {
-	data, _ := json.Marshal(statistic.DefaultManager.Snapshot())
-	return string(data)
+func handleGetConnections(p connpage.Params) string {
+	return string(connpage.Encode(statistic.DefaultManager.Snapshot(), p))
 }
 
 func handleGetDnsQueries() string {
@@ -29,7 +30,7 @@ func handleGetDnsQueries() string {
 	return string(data)
 }
 
-func handleSubscribeConnections() {
+func handleSubscribeConnections(p connpage.Params) {
 	connectionsMu.Lock()
 	defer connectionsMu.Unlock()
 	// Wait for the previous ticker goroutine to fully exit before starting a
@@ -52,10 +53,9 @@ func handleSubscribeConnections() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				data, _ := json.Marshal(statistic.DefaultManager.Snapshot())
 				sendMessage(Message{
 					Type: ConnectionsMessage,
-					Data: json.RawMessage(data),
+					Data: json.RawMessage(connpage.Encode(statistic.DefaultManager.Snapshot(), p)),
 				})
 			}
 		}

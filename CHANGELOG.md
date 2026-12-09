@@ -8,6 +8,8 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.17] — 2026-12-09
+
 **`bridgeABI` 4.** `startTUN` now returns its error, so the JNI signature
 changed. The facade checks the JNI layer (`libmihomo-jni.so`, new
 `nativeJniABI`) and `libclash.so` (`bridgeABI`) separately against
@@ -52,7 +54,50 @@ app and the core together.
   - a missing, partial, foreign or malformed database is an error
     (`code` -1), tried again on the next lookup.
 
+### Added
+- `updateGeoDatabases` action: updates only the geo databases the applied
+  config reads, through the same serialized, validated, atomic path as the
+  scheduled update, and answers one `{type, file, updated, error}` per file.
+- `getConfigSummary` action: mode, DNS and tun switches, proxy names and
+  types, groups with their members, provider names and the rule count, with
+  the keys of `getConfig` but without proxy settings. `getConfig` is kept.
+- Optional paging `{"limit": N, "offset": M}` for `getConnections` and
+  `subscribeConnections`, as a JSON string or object, or a bare number as the
+  limit. Both must be integers in 0..2³¹−1. A page holds the most recently
+  started connections, ties in ID order, plus `connectionsTotal` and
+  `offset`; each call pages a fresh snapshot. Without paging the full
+  snapshot is sent as before.
+- Optional `memory-limit-mb` in the init params sets the Go runtime's soft
+  memory limit (`debug.SetMemoryLimit`); 0 or absent leaves it unchanged, a
+  value outside 1..65536 is ignored with a warning.
+- `startCpuProfile` / `stopCpuProfile` actions in `debug` builds for
+  collecting a PGO profile (see `MAINTENANCE.md`); release builds answer
+  them with an error.
+
 ### Changed
+- List replies a consumer can page or do without (`getConnections`,
+  `getDnsQueries`, and push events such as the connections stream) are
+  refused over 16 MiB (the whole envelope) with `code: -1` and
+  `too_large: <method> …`.
+  - A string payload is measured before it is escaped. Any other value is
+    streamed through `encoding/json/v2` (with v1 output) and encoding stops
+    at the limit, so an oversized reply is never built whole. A toolchain
+    without that package (before Go 1.27, or `GOEXPERIMENT=nojsonv2`) uses
+    v1, then checks.
+  - An id and method over 1 KiB are refused with an empty id, so the
+    refusal itself stays under the cap.
+
+  Every other reply (`getConfig`, `getProxies`, …) is sent whole at any size,
+  as before. Every reply over 1 MiB is logged with its method and size. A
+  reply that cannot be encoded now answers with an error instead of never
+  calling back. The envelope is built once around the encoded data instead
+  of being marshaled a second time.
+- The default build tags add `no_fake_tcp`: Hysteria's faketcp transport
+  needs root and cannot work in an app. A faketcp Hysteria proxy still loads
+  and its dial fails with mihomo's "faketcp is not supported on this
+  platform", as it did without root.
+- Corrected `MAINTENANCE.md` (the `godebug` settings, where the AGP, Kotlin
+  and Gradle versions are pinned) and the `quickSetup` example in the README.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
   go through the new `geodb` package. One lock covers our writers and the
   config parse, where mihomo may download a database itself.
@@ -108,6 +153,9 @@ applied as upstream does.
 - `go test -race ./configload/` reports races inside mihomo
   (`log.SetLevel`, `DefaultRawConfig` against `ApplyConfig`); CI runs it
   without `-race`.
+
+Bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo) (`v1.19.34`)
+unchanged; `bridgeABI` `4`.
 
 ## [0.3.16] — 2026-12-07
 
