@@ -11,15 +11,21 @@ hybrid signing seeds, which any successor can rotate.
   `.github/workflows/{ci,release}.yml`, with `check-latest` so each run takes
   the newest 1.27 patch rather than the runner's cached one. Go supports only the two newest major
   releases, so bump this when 1.29 ships (≈ August 2027). `go.mod` declares
-  `go 1.26.0` (the floor current `golang.org/x/*` requires) but pins
-  `godebug default=go1.20`, the level upstream mihomo declares, so runtime
-  GODEBUG defaults (TLS, x509, net/http) match upstream builds.
-- **Build tags**: `with_gvisor,cmfa,no_tailscale,no_easytier`, the default in
-  `build-native.sh`; CI and the release both use it. The two `no_*` tags drop
-  mesh-VPN outbounds (~12 MB per ABI each)
-- **Android Gradle Plugin**: 8.12.2 (pinned in `build.gradle.kts`)
-- **Kotlin**: 2.2.10
-- **Gradle**: 8.13 (via wrapper)
+  `go 1.26.0` (the floor current `golang.org/x/*` requires). Its `godebug`
+  block sets explicit settings instead of a `default=` level: hybrid
+  post-quantum TLS key exchange on (`tlsmlkem`, `tlssecpmlkem`), SHA-1 TLS
+  signatures off, RSA keys of at least 1024 bits, and SHA-256 subject key
+  IDs. The rest follows the `go` line.
+- **Build tags**: `with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp`, the
+  default in `build-native.sh`; CI and the release both use it.
+  `no_tailscale` and `no_easytier` drop mesh-VPN outbounds (~12 MB per ABI
+  each). `no_fake_tcp` drops Hysteria's faketcp transport, which needs raw
+  sockets and root; a profile that uses it still loads, and its dial fails.
+  Do not add `no_zerotier`: it removes an outbound that works in an app.
+  `debug` (not in the default) adds the `crash` action and CPU profiling.
+- **Android Gradle Plugin**, **Kotlin**: pinned in the `plugins` block of
+  `build.gradle.kts`; Dependabot bumps them.
+- **Gradle**: the version in `gradle/wrapper/gradle-wrapper.properties`
 - **JDK**: 17+ (Temurin in CI)
 - **Android NDK**: 28.0.13004108 (pinned in CI workflow)
 - **Android SDK**: compileSdk 36, minSdk 21
@@ -113,6 +119,34 @@ When mihomo cuts a new tag:
 
 mihomo cuts ≈1.5 tags per month; ~80% are additive (no work), ~15% need only a
 `go.mod` bump, ~5% break the bridge and require a one-or-two line patch.
+
+## Profile-guided optimization
+
+`go build` uses `src/main/jni/core/default.pgo` when it exists (`-pgo=auto`),
+for every ABI. No profile is committed yet. To make one:
+
+1. Build a debug core and package it into the app as usual:
+
+   ```sh
+   GO_TAGS=with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp,debug \
+     ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108 ./build-native.sh
+   ```
+
+2. With the VPN on, send the action `startCpuProfile` with a path in the
+   app's files directory as `data` (for example
+   `/data/data/<package>/files/cpu.pprof`).
+3. Use the device normally for 10–30 minutes: browsing, video, a speed test.
+4. Send `stopCpuProfile`, which answers with the path, and pull the file:
+
+   ```sh
+   adb exec-out run-as <package> cat files/cpu.pprof > src/main/jni/core/default.pgo
+   ```
+
+5. Rebuild the release core, compare `.so` size and CPU time against the
+   previous build, and commit `default.pgo` with the numbers in the PR.
+   Refresh it after a large upstream bump.
+
+Release builds answer both actions with an error.
 
 ## GPG signing key
 

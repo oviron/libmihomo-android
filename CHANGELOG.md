@@ -52,7 +52,33 @@ app and the core together.
   - a missing, partial, foreign or malformed database is an error
     (`code` -1), tried again on the next lookup.
 
+### Added
+- `updateGeoDatabases` action: updates only the geo databases the applied
+  config reads, through the same serialized, validated, atomic path as the
+  scheduled update, and answers one `{type, file, updated, error}` per file.
+- `getConfigSummary` action: mode, DNS and tun switches, proxy names and
+  types, groups with their members, provider names and the rule count, with
+  the keys of `getConfig` but without proxy settings. `getConfig` is kept.
+- Optional `{"limit": N}` for `getConnections` and `subscribeConnections`:
+  the `N` most recently started connections plus `connectionsTotal`. Without
+  it the full snapshot is sent as before.
+- Optional `memory-limit-mb` in the init params sets the Go runtime's soft
+  memory limit (`debug.SetMemoryLimit`); 0 or absent leaves it unchanged.
+- `startCpuProfile` / `stopCpuProfile` actions in `debug` builds for
+  collecting a PGO profile (see `MAINTENANCE.md`); release builds answer
+  them with an error.
+
 ### Changed
+- An action reply whose data exceeds 16 MiB is refused with
+  `code: -1` and `too_large: <method> …` (a string payload is measured
+  before it is escaped), and every reply over 1 MiB is logged with its
+  method and size. A reply that cannot be encoded now answers with an
+  error instead of never calling back. The envelope is built once around
+  the encoded data instead of being marshaled a second time.
+- The default build tags add `no_fake_tcp`: Hysteria's faketcp transport
+  needs root and cannot work in an app.
+- Corrected `MAINTENANCE.md` (the `godebug` settings, where the AGP, Kotlin
+  and Gradle versions are pinned) and the `quickSetup` example in the README.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
   go through the new `geodb` package. One lock covers our writers and the
   config parse, where mihomo may download a database itself.

@@ -89,6 +89,12 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 | `getTraffic()` / `getTotalTraffic()` | Текущая скорость и суммарный трафик (JSON). |
 | `suspended(Boolean)` / `forceGC()` / `updateDNS(servers)` | Управление сном, сборщиком мусора Go и системным DNS. |
 
+Новые действия `getConfigSummary`, `updateGeoDatabases` и параметр
+`{"limit": N}` у `getConnections` описаны в [английском README](README.md#actions).
+Ядро старше действия отвечает `code: -1` и `unknown method: <method>`;
+`bridgeABI` при этом не меняется, так что потребитель откатывается на
+старое действие.
+
 ## Сборка из исходников
 
 ```sh

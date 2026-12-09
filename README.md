@@ -136,6 +136,7 @@ dependencies {
 `Clash` does not load its native libraries automatically. The host app chooses *when* and *from where* to load, enabling runtime core swaps (extract another `.aar`'s `jni/<abi>/` directory and pass that path).
 
 ```kotlin
+import android.os.Build
 import io.github.oviron.libmihomo.Clash
 import io.github.oviron.libmihomo.TunInterface
 
@@ -147,10 +148,12 @@ require(Clash.bridgeABI() == Clash.EXPECTED_BRIDGE_ABI) {
     "Loaded libclash.so reports ABI ${Clash.bridgeABI()}, expected ${Clash.EXPECTED_BRIDGE_ABI}"
 }
 
-// 3. Initialize mihomo and apply a profile in one call.
+// 3. Write the profile to <home-dir>/config.yaml, then initialize mihomo and
+//    apply it in one call. "memory-limit-mb" (optional) sets the Go runtime's
+//    soft memory limit; 0 or absent leaves it unchanged.
 Clash.quickSetup(
-    initParams = """{"homeDir": "${context.filesDir}"}""",
-    setupParams = """{"profile": "$profilePath"}""",
+    initParams = """{"home-dir": "${context.filesDir}", "version": ${Build.VERSION.SDK_INT}, "memory-limit-mb": 0}""",
+    setupParams = """{"selected-map": {}}""",
 ) { result ->
     if (!result.isNullOrEmpty()) Log.e(TAG, "quickSetup failed: $result")
 }
@@ -209,6 +212,26 @@ Clash.stopTun()
 | `suspended(suspended: Boolean)` | Releases idle resources (`true`) or wakes the listener (`false`). |
 | `forceGC()` | Hints the Go runtime to run GC. |
 | `updateDNS(servers)` | Updates the system DNS fallback list (comma-separated IPs). |
+
+### Actions
+
+`invokeAction` takes `{"id": …, "method": …, "data": …}` and answers
+`{"id": …, "method": …, "data": …, "code": 0 | -1}`. A few that keep replies
+small:
+
+| Method | `data` | Reply |
+| :--- | :--- | :--- |
+| `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
+| `getConnections`, `subscribeConnections` | optional `{"limit": N}` | With `N > 0`, the `N` most recently started connections plus `connectionsTotal`; without it, every connection as before. |
+| `updateGeoDatabases` | — | Updates the geo databases the applied config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
+
+Any reply whose `data` would exceed 16 MiB is replaced by `code: -1` and
+`data: "too_large: <method> …"`.
+
+A core older than an action answers `code: -1` with
+`data: "unknown method: <method>"`. New actions do not change `bridgeABI`, so
+a consumer that may load an older core (a swapped core, for example) falls
+back to the older action when it sees that reply.
 
 > [!NOTE]
 > While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.16`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.

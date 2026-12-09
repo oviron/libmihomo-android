@@ -23,7 +23,7 @@ Pull requests without DCO sign-off on all commits cannot be merged.
 # 1. Run Go vet and host-testable unit tests
 cd src/main/jni/core
 go vet ./...
-go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ && go test ./configload/
+go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ && go test ./configload/
 cd ../../../..
 
 # 2. Build libclash.so for all three ABIs (arm64-v8a, armeabi-v7a, x86_64)
@@ -47,7 +47,7 @@ export ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108
 
 Every pull request runs `.github/workflows/ci.yml`:
 
-1. `go-vuln` — runs `govulncheck` against `android/arm64` with release build tags (`with_gvisor,cmfa,no_tailscale,no_easytier`)
+1. `go-vuln` — runs `govulncheck` against `android/arm64` with release build tags (`with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp`)
 2. `kotlin-lint` — runs `detekt` on `src/main/kotlin`
 3. `secrets-scan` — runs `gitleaks` across full git history
 4. `build` — checks `gofmt`, `golangci-lint`, `go test -race`, builds `libclash.so` for all ABIs, verifies JNI exports, and runs `./gradlew :assembleRelease`
@@ -55,7 +55,7 @@ Every pull request runs `.github/workflows/ci.yml`:
 ## Pull Request Checklist
 
 - [ ] Commits signed off with `git commit -s` (DCO)
-- [ ] Host-testable Go packages pass (`cd src/main/jni/core && go vet ./... && go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ && go test ./configload/`)
+- [ ] Host-testable Go packages pass (`cd src/main/jni/core && go vet ./... && go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ && go test ./configload/`)
 - [ ] Android JNI bridge compiles and passes (`./build-native.sh`, `./scripts/check-jni-exports.sh`, and `./gradlew :assembleRelease` when Android SDK/NDK is available)
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` for user-visible changes
 - [ ] `bridgeABI` and `EXPECTED_BRIDGE_ABI` bumped if the native boundary changed
