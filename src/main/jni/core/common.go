@@ -5,7 +5,6 @@ package main
 import (
 	b "bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -23,6 +22,7 @@ import (
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 
+	"github.com/oviron/libmihomo-android/configload"
 	"github.com/oviron/libmihomo-android/dnsquery"
 )
 
@@ -172,32 +172,23 @@ func updateConfig(params *UpdateParams) {
 	updateListeners()
 }
 
-// applyConfig parses config.yaml once, applies it to mihomo, and falls back
-// to the embedded default on any failure so the VPN stays up; the first
-// error from read > unmarshal > parse is returned for the caller to surface.
+// applyConfig parses config.yaml and applies it only when it parses. On any
+// error what runs stays as it was: the live config, its listeners and the
+// group order. With nothing applied yet (a cold start), nothing is applied,
+// so the caller sees the error and starts no tunnel. Falling back to
+// mihomo's default config instead would route a running tunnel DIRECT.
 func applyConfig(params *SetupParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
 	configPath := filepath.Join(C.Path.HomeDir(), configFileName)
 
-	var (
-		raw  *config.RawConfig
-		uerr error
-		perr error
-	)
-	buf, rerr := readFile(configPath)
-	if rerr == nil {
-		raw, uerr = config.UnmarshalRawConfig(buf)
+	profile, err := configload.Load(configPath)
+	if err != nil {
+		log.Errorln("[Config] %s not applied, keeping the running config: %v", configFileName, err)
+		return err
 	}
-	if raw != nil {
-		// Snapshot YAML group order before ParseRawConfig — it calls
-		// proxyGroupsDagSort which reorders raw.ProxyGroup in place.
-		captureProxyGroupOrder(raw)
-		currentConfig, perr = config.ParseRawConfig(raw)
-	}
-	if currentConfig == nil {
-		currentConfig, _ = config.ParseRawConfig(config.DefaultRawConfig())
-	}
+	currentConfig = profile.Config
+	publishProxyGroupOrder(profile.GroupOrder, profile.GroupExpected)
 	// executor.ApplyConfig(force=true) runs mihomo's own updateListeners,
 	// so our local updateListeners is redundant here (it stays useful for
 	// the partial-update path in updateConfig).
@@ -205,32 +196,11 @@ func applyConfig(params *SetupParams) error {
 	startGeoUpdater()
 	dnsquery.Install(dnsQueries)
 	patchSelectGroup(params.SelectedMap)
-
-	switch {
-	case rerr != nil:
-		return rerr
-	case uerr != nil:
-		return uerr
-	default:
-		return perr
-	}
+	return nil
 }
 
-// Keep last good order on nil/empty: UI falls back to alphabetical otherwise.
-func captureProxyGroupOrder(raw *config.RawConfig) {
-	if raw == nil {
-		return
-	}
-	order := make([]string, 0, len(raw.ProxyGroup))
-	expected := map[string]string{}
-	for _, g := range raw.ProxyGroup {
-		if name, ok := g["name"].(string); ok && name != "" {
-			order = append(order, name)
-			if status, ok := g["expected-status"]; ok {
-				expected[name] = fmt.Sprint(status)
-			}
-		}
-	}
+// Keep last good order on empty: UI falls back to alphabetical otherwise.
+func publishProxyGroupOrder(order []string, expected map[string]string) {
 	if len(order) == 0 {
 		return
 	}
