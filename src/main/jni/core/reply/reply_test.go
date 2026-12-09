@@ -37,20 +37,22 @@ func TestEncodeMatchesTheOldEnvelope(t *testing.T) {
 			A []int  `json:"a"`
 			B string `json:"b,omitempty"`
 		}{}, json.RawMessage(`{"x":1}`), []byte("bytes")} {
-		got, err := Encode("id-1", "getProxies", CodeSuccess, data)
-		if err != nil {
-			t.Fatal(err)
-		}
 		want, _ := json.Marshal(old{"id-1", "getProxies", data, CodeSuccess})
-		if string(got.JSON) != string(want) {
-			t.Fatalf("Encode(%v)\n got %s\nwant %s", data, got.JSON, want)
+		for name, encode := range map[string]func(string, string, int, any) (Encoded, error){"Encode": Encode, "EncodeCapped": EncodeCapped} {
+			got, err := encode("id-1", "getProxies", CodeSuccess, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got.JSON) != string(want) {
+				t.Fatalf("%s(%v)\n got %s\nwant %s", name, data, got.JSON, want)
+			}
 		}
 	}
 }
 
 func TestEncodeRefusesOversizedString(t *testing.T) {
 	big := strings.Repeat("x", MaxBytes+1)
-	got, err := Encode("7", "getConfig", CodeSuccess, big)
+	got, err := EncodeCapped("7", "getDnsQueries", CodeSuccess, big)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +62,7 @@ func TestEncodeRefusesOversizedString(t *testing.T) {
 	d := decode(t, got.JSON)
 	var msg string
 	_ = json.Unmarshal(d.Data, &msg)
-	if d.Code != CodeError || d.ID != "7" || !strings.HasPrefix(msg, TooLarge+": getConfig") {
+	if d.Code != CodeError || d.ID != "7" || !strings.HasPrefix(msg, TooLarge+": getDnsQueries") {
 		t.Fatalf("unexpected refusal: %s", got.JSON)
 	}
 }
@@ -70,7 +72,7 @@ func TestEncodeRefusesOversizedValue(t *testing.T) {
 	for i := range list {
 		list[i] = "abcdefgh"
 	}
-	got, err := Encode("8", "getConnections", CodeSuccess, list)
+	got, err := EncodeCapped("8", "getConnections", CodeSuccess, list)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestEncodeRefusesOversizedValue(t *testing.T) {
 func TestEncodeCapsTheWholeEnvelope(t *testing.T) {
 	id := strings.Repeat("i", 1024)
 	data := strings.Repeat("x", MaxBytes-512)
-	got, err := Encode(id, "getProxies", CodeSuccess, data)
+	got, err := EncodeCapped(id, "getConnections", CodeSuccess, data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,14 +94,14 @@ func TestEncodeCapsTheWholeEnvelope(t *testing.T) {
 		t.Fatalf("Refused=%v len=%d", got.Refused, len(got.JSON))
 	}
 	fits := strings.Repeat("x", MaxBytes-4096)
-	if got, _ := Encode("1", "getProxies", CodeSuccess, fits); got.Refused || len(got.JSON) > MaxBytes {
+	if got, _ := EncodeCapped("1", "getConnections", CodeSuccess, fits); got.Refused || len(got.JSON) > MaxBytes {
 		t.Fatalf("a reply under the limit: Refused=%v len=%d", got.Refused, len(got.JSON))
 	}
 }
 
 // A huge id cannot carry the refusal past the cap.
 func TestEncodeCapsTheHead(t *testing.T) {
-	got, err := Encode(strings.Repeat("i", MaxBytes), "getConfig", CodeSuccess, "small")
+	got, err := EncodeCapped(strings.Repeat("i", MaxBytes), "getConnections", CodeSuccess, "small")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +111,18 @@ func TestEncodeCapsTheHead(t *testing.T) {
 	}
 	if !strings.Contains(string(d.Data), TooLarge) {
 		t.Fatalf("refusal = %s", d.Data)
+	}
+}
+
+// Encode, for replies a consumer needs whole, has no cap.
+func TestEncodeSendsBigRepliesWhole(t *testing.T) {
+	big := strings.Repeat("x", MaxBytes+1)
+	got, err := Encode("1", "getConfig", CodeSuccess, big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Refused || decode(t, got.JSON).Code != CodeSuccess || got.Size != len(big)+2 {
+		t.Fatalf("Refused=%v Size=%d", got.Refused, got.Size)
 	}
 }
 

@@ -26,7 +26,7 @@ func TestEncodeStopsAtTheLimit(t *testing.T) {
 	for i := range items {
 		items[i] = counted{&calls}
 	}
-	got, err := Encode("1", "getConnections", CodeSuccess, items)
+	got, err := EncodeCapped("1", "getConnections", CodeSuccess, items)
 	if err != nil {
 		t.Fatal(err)
 	}

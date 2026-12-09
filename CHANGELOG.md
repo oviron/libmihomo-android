@@ -73,22 +73,27 @@ app and the core together.
   them with an error.
 
 ### Changed
-- An action reply over 16 MiB (the whole envelope) is refused with
-  `code: -1` and `too_large: <method> …`. A string payload is measured
-  before it is escaped; any other value is streamed through
-  `encoding/json/v2` (with v1 output) and encoding stops at the limit, so an
-  oversized reply is never built whole. A toolchain without that package
-  (before Go 1.27, or `GOEXPERIMENT=nojsonv2`) uses v1, then checks. An id
-  and method over 1 KiB are refused with an empty id, so the refusal itself
-  stays under the cap. Every reply over 1 MiB is logged with its method and
-  size. A reply that cannot be encoded now answers with an
-  error instead of never calling back. The envelope is built once around
-  the encoded data instead of being marshaled a second time.
+- List replies a consumer can page or do without (`getConnections`,
+  `getDnsQueries`, and push events such as the connections stream) are
+  refused over 16 MiB (the whole envelope) with `code: -1` and
+  `too_large: <method> …`.
+  - A string payload is measured before it is escaped. Any other value is
+    streamed through `encoding/json/v2` (with v1 output) and encoding stops
+    at the limit, so an oversized reply is never built whole. A toolchain
+    without that package (before Go 1.27, or `GOEXPERIMENT=nojsonv2`) uses
+    v1, then checks.
+  - An id and method over 1 KiB are refused with an empty id, so the
+    refusal itself stays under the cap.
+
+  Every other reply (`getConfig`, `getProxies`, …) is sent whole at any size,
+  as before. Every reply over 1 MiB is logged with its method and size. A
+  reply that cannot be encoded now answers with an error instead of never
+  calling back. The envelope is built once around the encoded data instead
+  of being marshaled a second time.
 - The default build tags add `no_fake_tcp`: Hysteria's faketcp transport
-  needs root and cannot work in an app. A profile with a faketcp Hysteria
-  proxy is refused at apply time with an error naming the proxy. The
-  effective transport is checked: `obfs-protocol` overrides `protocol`, as
-  in mihomo. Proxies inside providers still fail only on connect.
+  needs root and cannot work in an app. A faketcp Hysteria proxy still loads
+  and its dial fails with mihomo's "faketcp is not supported on this
+  platform", as it did without root.
 - Corrected `MAINTENANCE.md` (the `godebug` settings, where the AGP, Kotlin
   and Gradle versions are pinned) and the `quickSetup` example in the README.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)

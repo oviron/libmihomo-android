@@ -1,13 +1,16 @@
 // Package reply encodes the envelope an action answers with,
-// {"id":…,"method":…,"data":…,"code":…}, and bounds its size: every byte
-// of it is copied into a C string and again into the JVM, and a big reply
-// costs both processes memory at once.
+// {"id":…,"method":…,"data":…,"code":…}, once around the encoded data, and
+// can bound its size: every byte of it is copied into a C string and again
+// into the JVM, and a big reply costs both processes memory at once. Only
+// list replies a consumer can page or skip are bounded; a reply the
+// consumer needs whole (a profile's getConfig) is sent at any size.
 package reply
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -46,11 +49,25 @@ const envelopeTail = len(`,"data":`) + len(`,"code":-1}`)
 // and no caller sends such an id.
 const MaxHeadBytes = 1 << 10
 
-// Encode builds the envelope for data. A string payload is measured before
-// it is escaped, so an oversized one is refused without being copied; any
-// other value is encoded into a buffer that refuses to grow past the
-// limit, so an oversized one is never built whole.
+// Encode builds the envelope for data with no bound on its size.
 func Encode(id, method string, code int, data any) (Encoded, error) {
+	head, err := encodeHead(id, method)
+	if err != nil {
+		return Encoded{}, err
+	}
+	payload, _, err := encodeLimited(data, math.MaxInt)
+	if err != nil {
+		return Encoded{}, err
+	}
+	return Encoded{JSON: envelope(head, code, payload), Size: len(payload)}, nil
+}
+
+// EncodeCapped builds the envelope for data, refused with a TooLarge error
+// over MaxBytes. A string payload is measured before it is escaped, so an
+// oversized one is refused without being copied; any other value is
+// encoded into a buffer that refuses to grow past the limit, so an
+// oversized one is never built whole.
+func EncodeCapped(id, method string, code int, data any) (Encoded, error) {
 	head, err := encodeHead(id, method)
 	if err != nil {
 		return Encoded{}, err

@@ -27,11 +27,24 @@ type ActionResult struct {
 	callback unsafe.Pointer
 }
 
-// encode builds the reply through reply.Encode, which refuses a payload
+// cappedMethods answer with lists a consumer can page or do without; their
+// replies, and every event, are refused over reply.MaxBytes. Any other
+// reply (getConfig, getProxies) is sent whole, as before.
+var cappedMethods = map[Method]bool{
+	getConnectionsMethod: true,
+	getDnsQueriesMethod:  true,
+	messageMethod:        true,
+}
+
+// encode builds the reply through package reply, refusing a capped one
 // over reply.MaxBytes with a too_large error naming the method, and logs
 // every reply over reply.LargeBytes with its method and size.
 func (result *ActionResult) encode() ([]byte, error) {
-	enc, err := reply.Encode(result.Id, string(result.Method), result.Code, result.Data)
+	encode := reply.Encode
+	if cappedMethods[result.Method] {
+		encode = reply.EncodeCapped
+	}
+	enc, err := encode(result.Id, string(result.Method), result.Code, result.Data)
 	if err != nil {
 		return nil, err
 	}

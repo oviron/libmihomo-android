@@ -20,8 +20,8 @@ cd "$(dirname "$0")"
 # no_tailscale and no_easytier drop mesh-VPN outbounds we never use
 # (~12 MB/ABI each; EasyTier embeds a WebAssembly core plus wazero).
 # no_fake_tcp drops Hysteria's faketcp transport, which needs raw sockets
-# (root) and cannot work in an app; configload refuses a profile that uses
-# it, naming the proxy.
+# (root) and cannot work in an app; a proxy that uses it loads and its dial
+# fails, as it did without root.
 GO_TAGS="${GO_TAGS:-with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp}"
 # Reproducible-build flags: -buildid= zeros Go's build ID; -trimpath strips
 # absolute source paths from the binary so the same source tree on different

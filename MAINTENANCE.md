@@ -20,8 +20,7 @@ hybrid signing seeds, which any successor can rotate.
   default in `build-native.sh`; CI and the release both use it.
   `no_tailscale` and `no_easytier` drop mesh-VPN outbounds (~12 MB per ABI
   each). `no_fake_tcp` drops Hysteria's faketcp transport, which needs raw
-  sockets and root; a profile that uses it is refused at apply time, naming
-  the proxy (a provider's proxy fails only on connect).
+  sockets and root; a proxy that uses it loads and fails on dial.
   Do not add `no_zerotier`: it removes an outbound that works in an app.
   `debug` (not in the default) adds the `crash` action and CPU profiling.
 - **Android Gradle Plugin**, **Kotlin**: pinned in the `plugins` block of

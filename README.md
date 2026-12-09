@@ -225,10 +225,12 @@ small:
 | `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of up to `N` connections from `M` (both 0..2³¹−1), most recently started first with ties in ID order, plus `connectionsTotal` and `offset`; without it, every connection as before. Each call pages a fresh snapshot. |
 | `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
 
-A reply over 16 MiB (the whole envelope) is replaced by `code: -1` and
+A list reply (`getConnections`, `getDnsQueries`) or push event over 16 MiB
+(the whole envelope) is replaced by `code: -1` and
 `data: "too_large: <method> …"`; encoding stops as soon as it passes the
-limit. A request whose id and method encode to more than 1 KiB is answered
-with that error and an empty id. Page large connection lists with `limit`/`offset` instead.
+limit, and an id and method over 1 KiB get that error with an empty id. Page
+large connection lists with `limit`/`offset` instead. Other replies, such as
+`getConfig`, are sent whole at any size.
 
 A core that lacks an action answers `code: -1` with
 `data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions
