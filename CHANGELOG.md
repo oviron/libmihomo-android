@@ -59,24 +59,31 @@ app and the core together.
 - `getConfigSummary` action: mode, DNS and tun switches, proxy names and
   types, groups with their members, provider names and the rule count, with
   the keys of `getConfig` but without proxy settings. `getConfig` is kept.
-- Optional `{"limit": N}` for `getConnections` and `subscribeConnections`:
-  the `N` most recently started connections plus `connectionsTotal`. Without
-  it the full snapshot is sent as before.
+- Optional paging `{"limit": N, "offset": M}` for `getConnections` and
+  `subscribeConnections`, as a JSON string or object (or a bare number as the
+  limit): a page of the most recently started connections plus
+  `connectionsTotal` and `offset`. Without it the full snapshot is sent as
+  before.
 - Optional `memory-limit-mb` in the init params sets the Go runtime's soft
-  memory limit (`debug.SetMemoryLimit`); 0 or absent leaves it unchanged.
+  memory limit (`debug.SetMemoryLimit`); 0 or absent leaves it unchanged, a
+  value outside 1..65536 is ignored with a warning.
 - `startCpuProfile` / `stopCpuProfile` actions in `debug` builds for
   collecting a PGO profile (see `MAINTENANCE.md`); release builds answer
   them with an error.
 
 ### Changed
-- An action reply whose data exceeds 16 MiB is refused with
-  `code: -1` and `too_large: <method> …` (a string payload is measured
-  before it is escaped), and every reply over 1 MiB is logged with its
-  method and size. A reply that cannot be encoded now answers with an
+- An action reply over 16 MiB (the whole envelope) is refused with
+  `code: -1` and `too_large: <method> …`. A string payload is measured
+  before it is escaped; any other value is streamed through
+  `encoding/json/v2` (with v1 output) and encoding stops at the limit, so an
+  oversized reply is never built whole. Every reply over 1 MiB is logged
+  with its method and size. A reply that cannot be encoded now answers with an
   error instead of never calling back. The envelope is built once around
   the encoded data instead of being marshaled a second time.
 - The default build tags add `no_fake_tcp`: Hysteria's faketcp transport
-  needs root and cannot work in an app.
+  needs root and cannot work in an app. A profile with a faketcp Hysteria
+  proxy is refused at apply time with an error naming the proxy (proxies
+  inside providers still fail only on connect).
 - Corrected `MAINTENANCE.md` (the `godebug` settings, where the AGP, Kotlin
   and Gradle versions are pinned) and the `quickSetup` example in the README.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)

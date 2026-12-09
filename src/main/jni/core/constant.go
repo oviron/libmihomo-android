@@ -16,14 +16,9 @@ type InitParams struct {
 	HomeDir string `json:"home-dir"`
 	Version int    `json:"version"`
 	// MemoryLimitMB is the Go runtime's soft memory limit in MiB
-	// (debug.SetMemoryLimit). 0 or absent leaves the limit as it is.
+	// (debug.SetMemoryLimit). 0 or absent leaves the limit as it is; a
+	// value outside 1..65536 is ignored with a warning.
 	MemoryLimitMB int `json:"memory-limit-mb"`
-}
-
-// ConnectionsParams is the optional data of getConnections and
-// subscribeConnections. Limit > 0 keeps the most recent connections only.
-type ConnectionsParams struct {
-	Limit int `json:"limit"`
 }
 
 type SetupParams struct {

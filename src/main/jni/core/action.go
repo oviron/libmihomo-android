@@ -9,6 +9,7 @@ import (
 
 	"github.com/metacubex/mihomo/log"
 
+	"github.com/oviron/libmihomo-android/connpage"
 	"github.com/oviron/libmihomo-android/reply"
 )
 
@@ -355,23 +356,23 @@ func handleAction(action *Action, result ActionResult) {
 		result.success(handleGetMemory())
 		return
 	case getConnectionsMethod:
-		limit, err := parseConnectionsParams(action.Data)
+		params, err := connpage.Parse(action.Data)
 		if err != nil {
 			result.error(err.Error())
 			return
 		}
-		result.success(handleGetConnections(limit))
+		result.success(handleGetConnections(params))
 		return
 	case queryProxyGroupOrderMethod:
 		result.success(queryProxyGroupOrder())
 		return
 	case subscribeConnectionsMethod:
-		limit, err := parseConnectionsParams(action.Data)
+		params, err := connpage.Parse(action.Data)
 		if err != nil {
 			result.error(err.Error())
 			return
 		}
-		handleSubscribeConnections(limit)
+		handleSubscribeConnections(params)
 		result.success(true)
 		return
 	case unsubscribeConnectionsMethod:

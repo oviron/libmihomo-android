@@ -32,7 +32,11 @@ func TestEncodeMatchesTheOldEnvelope(t *testing.T) {
 		Code   int    `json:"code"`
 	}
 	for _, data := range []any{"", "a \"quoted\" <tag>", true, 42, nil,
-		map[string]any{"proxies": []string{"a", "b"}}} {
+		map[string]any{"proxies": []string{"a", "b"}}, map[string]int{"b": 2, "a": 1},
+		[]string(nil), map[string]any(nil), struct {
+			A []int  `json:"a"`
+			B string `json:"b,omitempty"`
+		}{}, json.RawMessage(`{"x":1}`), []byte("bytes")} {
 		got, err := Encode("id-1", "getProxies", CodeSuccess, data)
 		if err != nil {
 			t.Fatal(err)
@@ -50,7 +54,7 @@ func TestEncodeRefusesOversizedString(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Refused || got.Size != len(big) {
+	if !got.Refused || got.Size != len(big) || len(got.JSON) > MaxBytes {
 		t.Fatalf("Refused=%v Size=%d", got.Refused, got.Size)
 	}
 	d := decode(t, got.JSON)
@@ -72,6 +76,28 @@ func TestEncodeRefusesOversizedValue(t *testing.T) {
 	}
 	if !got.Refused || decode(t, got.JSON).Code != CodeError {
 		t.Fatalf("oversized value not refused: Refused=%v", got.Refused)
+	}
+	// Encoding stops at the limit instead of building the whole value.
+	if got.Size > MaxBytes {
+		t.Fatalf("encoded %d bytes before refusing", got.Size)
+	}
+}
+
+// The cap covers the whole envelope, not only the data: data that fits
+// alone but not with a long id is refused too.
+func TestEncodeCapsTheWholeEnvelope(t *testing.T) {
+	id := strings.Repeat("i", 1024)
+	data := strings.Repeat("x", MaxBytes-512)
+	got, err := Encode(id, "getProxies", CodeSuccess, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Refused || len(got.JSON) > MaxBytes {
+		t.Fatalf("Refused=%v len=%d", got.Refused, len(got.JSON))
+	}
+	fits := strings.Repeat("x", MaxBytes-4096)
+	if got, _ := Encode("1", "getProxies", CodeSuccess, fits); got.Refused || len(got.JSON) > MaxBytes {
+		t.Fatalf("a reply under the limit: Refused=%v len=%d", got.Refused, len(got.JSON))
 	}
 }
 

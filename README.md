@@ -222,16 +222,16 @@ small:
 | Method | `data` | Reply |
 | :--- | :--- | :--- |
 | `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
-| `getConnections`, `subscribeConnections` | optional `{"limit": N}` | With `N > 0`, the `N` most recently started connections plus `connectionsTotal`; without it, every connection as before. |
-| `updateGeoDatabases` | — | Updates the geo databases the applied config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
+| `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of `N` connections from `M`, most recently started first, plus `connectionsTotal` and `offset`; without it, every connection as before. |
+| `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
 
-Any reply whose `data` would exceed 16 MiB is replaced by `code: -1` and
-`data: "too_large: <method> …"`.
+A reply over 16 MiB (the whole envelope) is replaced by `code: -1` and
+`data: "too_large: <method> …"`; encoding stops as soon as it passes the
+limit. Page large connection lists with `limit`/`offset` instead.
 
-A core older than an action answers `code: -1` with
-`data: "unknown method: <method>"`. New actions do not change `bridgeABI`, so
-a consumer that may load an older core (a swapped core, for example) falls
-back to the older action when it sees that reply.
+A core that lacks an action answers `code: -1` with
+`data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions
+above; `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
 > While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.16`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
