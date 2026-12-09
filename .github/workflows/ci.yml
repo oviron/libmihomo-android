@@ -142,7 +142,7 @@ jobs:
       # DefaultRawConfig against ApplyConfig), so it runs without -race.
       - name: go test (host-testable packages)
         working-directory: src/main/jni/core
-        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ && go test ./configload/
+        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ && go test ./configload/
 
       - name: go test (tools/sign-aar)
         working-directory: tools/sign-aar

@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -85,4 +86,41 @@ func markGeoChecked(paths []string) {
 	for _, path := range paths {
 		_ = os.Chtimes(path, now, now)
 	}
+}
+
+// GeoUpdateResult is the outcome for one database of updateGeoDatabases.
+type GeoUpdateResult struct {
+	Type    geodb.Kind `json:"type"`
+	File    string     `json:"file"`
+	Updated bool       `json:"updated"`
+	Error   string     `json:"error,omitempty"`
+}
+
+// handleUpdateGeoDatabases updates the databases the accepted config reads,
+// the set the scheduled update refreshes, through the same lock and checks,
+// and answers one result per file. With no config applied none is in use
+// and the list is empty. A database that was checked restarts its
+// auto-update interval.
+func handleUpdateGeoDatabases() []GeoUpdateResult {
+	runLock.Lock()
+	use := geoInUse
+	runLock.Unlock()
+	kinds := use.Kinds()
+	results := make([]GeoUpdateResult, 0, len(kinds))
+	var checked []string
+	for _, kind := range kinds {
+		path, _ := geodb.Path(kind)
+		result := GeoUpdateResult{Type: kind, File: filepath.Base(path)}
+		updated, err := geodb.Update(kind, use)
+		result.Updated = updated
+		if err != nil {
+			log.Warnln("[GEO] update %s failed: %v", kind, err)
+			result.Error = err.Error()
+		} else {
+			checked = append(checked, path)
+		}
+		results = append(results, result)
+	}
+	markGeoChecked(checked)
+	return results
 }

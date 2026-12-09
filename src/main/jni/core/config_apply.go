@@ -7,6 +7,8 @@ import (
 
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/log"
+
+	"github.com/oviron/libmihomo-android/configload"
 )
 
 func handleValidateConfig(path string) string {
@@ -21,15 +23,18 @@ func handleValidateConfig(path string) string {
 }
 
 func handleGetConfig(path string) (*config.RawConfig, error) {
-	bytes, err := readFile(path)
+	return configload.ReadRaw(path)
+}
+
+// handleGetConfigSummary answers for consumers that only need the mode,
+// DNS and tun switches and the names of proxies, groups and providers;
+// getConfig sends every proxy with its settings.
+func handleGetConfigSummary(path string) (configload.Summary, error) {
+	raw, err := configload.ReadRaw(path)
 	if err != nil {
-		return nil, err
+		return configload.Summary{}, err
 	}
-	prof, err := config.UnmarshalRawConfig(bytes)
-	if err != nil {
-		return nil, err
-	}
-	return prof, nil
+	return configload.Summarize(raw), nil
 }
 
 func handleUpdateConfig(bytes []byte) string {

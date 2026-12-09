@@ -26,6 +26,7 @@ import (
 	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/mihomo/log"
 	"github.com/oviron/libmihomo-android/platform"
+	"github.com/oviron/libmihomo-android/reply"
 	t "github.com/oviron/libmihomo-android/tun"
 	"golang.org/x/sync/semaphore"
 )
@@ -214,16 +215,26 @@ func handleUpdateDns(value string) {
 
 // send forwards the result to the C callback and releases the JNI global ref
 // when this is not the message-listener channel. The release is deferred so
-// JSON-marshal failure does not leak the global ref.
+// an encoding failure does not leak the global ref. A caller waiting for a
+// reply that cannot be encoded gets an error instead of no answer.
 func (result *ActionResult) send() {
 	if result.Method != messageMethod {
 		defer releaseObject(result.callback)
 	}
-	data, err := result.Json()
+	data, err := result.encode()
 	if err != nil {
-		return
+		log.Warnln("[Bridge] %s reply not sent: %v", result.Method, err)
+		if result.Method == messageMethod {
+			return
+		}
+		result.Code, result.Data = reply.CodeError, err.Error()
+		if data, err = result.encode(); err != nil {
+			return
+		}
 	}
-	invokeResult(result.callback, string(data))
+	// The bytes are not touched again, so they back the string as they are;
+	// invokeResult copies them into C memory.
+	invokeResult(result.callback, unsafe.String(unsafe.SliceData(data), len(data)))
 }
 
 //export invokeAction

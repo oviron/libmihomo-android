@@ -4,9 +4,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"unsafe"
 
 	"github.com/metacubex/mihomo/log"
+
+	"github.com/oviron/libmihomo-android/reply"
 )
 
 type Action struct {
@@ -23,9 +26,25 @@ type ActionResult struct {
 	callback unsafe.Pointer
 }
 
-func (result *ActionResult) Json() ([]byte, error) {
-	data, err := json.Marshal(result)
-	return data, err
+// encode builds the reply through reply.Encode, which refuses a payload
+// over reply.MaxBytes with a too_large error naming the method, and logs
+// every reply over reply.LargeBytes with its method and size.
+func (result *ActionResult) encode() ([]byte, error) {
+	enc, err := reply.Encode(result.Id, string(result.Method), result.Code, result.Data)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case enc.Refused:
+		log.Warnln("[Bridge] %s reply refused: %d bytes over the %d-byte limit", result.Method, enc.Size, reply.MaxBytes)
+	case enc.Size > reply.LargeBytes:
+		log.Infoln("[Bridge] %s reply is %d bytes", result.Method, enc.Size)
+	}
+	if enc.Refused && result.Method == messageMethod {
+		// An event has no caller waiting for an error; drop it.
+		return nil, errors.New(reply.TooLarge)
+	}
+	return enc.JSON, nil
 }
 
 func (result *ActionResult) success(data interface{}) {
@@ -120,6 +139,40 @@ func handleAction(action *Action, result ActionResult) {
 			return
 		}
 		result.success(handleSetupConfig([]byte(s)))
+		return
+	case getConfigSummaryMethod:
+		path, ok := parseStringData(action.Data, &result)
+		if !ok {
+			return
+		}
+		summary, err := handleGetConfigSummary(path)
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(summary)
+		return
+	case updateGeoDatabasesMethod:
+		result.success(handleUpdateGeoDatabases())
+		return
+	case startCpuProfileMethod:
+		path, ok := parseStringData(action.Data, &result)
+		if !ok {
+			return
+		}
+		if err := handleStartCpuProfile(path); err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(true)
+		return
+	case stopCpuProfileMethod:
+		path, err := handleStopCpuProfile()
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(path)
 		return
 	case getConfigMethod:
 		path, ok := parseStringData(action.Data, &result)
@@ -302,13 +355,23 @@ func handleAction(action *Action, result ActionResult) {
 		result.success(handleGetMemory())
 		return
 	case getConnectionsMethod:
-		result.success(handleGetConnections())
+		limit, err := parseConnectionsParams(action.Data)
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(handleGetConnections(limit))
 		return
 	case queryProxyGroupOrderMethod:
 		result.success(queryProxyGroupOrder())
 		return
 	case subscribeConnectionsMethod:
-		handleSubscribeConnections()
+		limit, err := parseConnectionsParams(action.Data)
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		handleSubscribeConnections(limit)
 		result.success(true)
 		return
 	case unsubscribeConnectionsMethod:

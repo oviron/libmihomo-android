@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 	"time"
 
@@ -19,9 +20,50 @@ var (
 	connectionsDone   chan struct{}
 )
 
-func handleGetConnections() string {
-	data, _ := json.Marshal(statistic.DefaultManager.Snapshot())
-	return string(data)
+// limitedSnapshot adds the number of open connections to a snapshot cut to
+// a limit, so a consumer can tell how many it was not sent.
+type limitedSnapshot struct {
+	*statistic.Snapshot
+	ConnectionsTotal int `json:"connectionsTotal"`
+}
+
+// connectionsJSON encodes the connection snapshot. limit <= 0 sends every
+// connection in mihomo's shape, as before; a positive limit keeps the most
+// recently started ones and adds connectionsTotal.
+func connectionsJSON(limit int) []byte {
+	snapshot := statistic.DefaultManager.Snapshot()
+	var data []byte
+	if limit > 0 && len(snapshot.Connections) > limit {
+		total := len(snapshot.Connections)
+		slices.SortFunc(snapshot.Connections, func(a, b *statistic.TrackerInfo) int {
+			return b.Start.Compare(a.Start)
+		})
+		snapshot.Connections = snapshot.Connections[:limit]
+		data, _ = json.Marshal(limitedSnapshot{Snapshot: snapshot, ConnectionsTotal: total})
+	} else if limit > 0 {
+		data, _ = json.Marshal(limitedSnapshot{Snapshot: snapshot, ConnectionsTotal: len(snapshot.Connections)})
+	} else {
+		data, _ = json.Marshal(snapshot)
+	}
+	return data
+}
+
+func handleGetConnections(limit int) string {
+	return string(connectionsJSON(limit))
+}
+
+// parseConnectionsParams reads the optional {"limit":N} of a connections
+// action; no data, as older consumers send, means no limit.
+func parseConnectionsParams(data any) (int, error) {
+	s, _ := data.(string)
+	if s == "" {
+		return 0, nil
+	}
+	var params ConnectionsParams
+	if err := json.Unmarshal([]byte(s), &params); err != nil {
+		return 0, err
+	}
+	return params.Limit, nil
 }
 
 func handleGetDnsQueries() string {
@@ -29,7 +71,7 @@ func handleGetDnsQueries() string {
 	return string(data)
 }
 
-func handleSubscribeConnections() {
+func handleSubscribeConnections(limit int) {
 	connectionsMu.Lock()
 	defer connectionsMu.Unlock()
 	// Wait for the previous ticker goroutine to fully exit before starting a
@@ -52,10 +94,9 @@ func handleSubscribeConnections() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				data, _ := json.Marshal(statistic.DefaultManager.Snapshot())
 				sendMessage(Message{
 					Type: ConnectionsMessage,
-					Data: json.RawMessage(data),
+					Data: json.RawMessage(connectionsJSON(limit)),
 				})
 			}
 		}

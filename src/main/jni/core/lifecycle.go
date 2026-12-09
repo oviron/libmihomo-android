@@ -21,6 +21,11 @@ func handleInitClash(paramsString string) bool {
 	// #nosec G115 -- Android Build.VERSION.SDK_INT is single-digit-decade int.
 	version.Store(int32(params.Version))
 	constant.SetHomeDir(params.HomeDir)
+	if params.MemoryLimitMB > 0 {
+		limit := int64(params.MemoryLimitMB) << 20
+		debug.SetMemoryLimit(limit)
+		log.Infoln("[APP] Go memory limit set to %d MiB", params.MemoryLimitMB)
+	}
 	isInit.Store(true)
 	return true
 }
