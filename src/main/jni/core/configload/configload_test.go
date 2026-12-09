@@ -119,34 +119,6 @@ func TestApplyFailureKeepsTheRunningConfig(t *testing.T) {
 		// The motivating case: a GEOIP rule with no MMDB on disk and no way
 		// to download one.
 		"geo database unavailable": "mode: direct\ngeox-url:\n  mmdb: http://127.0.0.1:1/country.mmdb\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,p\n",
-		"proxy provider unreachable": `
-mode: direct
-proxy-providers:
-  sub: {type: http, url: "http://127.0.0.1:1/sub.yaml", interval: 3600}
-proxy-groups:
-  - {name: G, type: select, use: [sub]}
-rules:
-  - MATCH,G
-`,
-		"rule provider unreachable": `
-mode: direct
-proxies:
-  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}
-rule-providers:
-  ads: {type: http, behavior: domain, url: "http://127.0.0.1:1/ads.yaml", interval: 3600}
-rules:
-  - RULE-SET,ads,REJECT
-  - MATCH,p
-`,
-		"file provider missing": `
-mode: direct
-proxy-providers:
-  local: {type: file, path: ./missing.yaml}
-proxy-groups:
-  - {name: G, type: select, use: [local]}
-rules:
-  - MATCH,G
-`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

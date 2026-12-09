@@ -9,9 +9,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/geodata/router"
+	"github.com/metacubex/mihomo/component/profile/cachefile"
+	"github.com/metacubex/mihomo/component/resource"
 	C "github.com/metacubex/mihomo/constant"
 	"google.golang.org/protobuf/proto"
 )
@@ -288,25 +292,55 @@ func TestEnsure(t *testing.T) {
 	}
 }
 
-// A new record type is not handed to mihomo's rule reader while rules
-// may copy it; ApplyPending does that later.
-func TestTypeChangeWaitsForApplyPending(t *testing.T) {
+// A database with a new record type reaches getCountryCode whole: reader
+// and type are published together.
+func TestTypeChangeReachesCountryCode(t *testing.T) {
 	useHome(t)
 	write(t, C.Path.MMDB(), singDB("us"))
+	if code, _ := CountryCode("8.8.8.8"); code != "us" {
+		t.Fatalf("before: %q", code)
+	}
 	meta := testMMDB("Meta-geoip0", encString("de"), encString("cn"))
 	setURL(t, geodata.MmdbUrl, geodata.SetMmdbUrl, serve(t, http.StatusOK, func() []byte { return meta })+"/country.mmdb")
 	if changed, err := Update(MMDB, Use{Countries: true}); err != nil || !changed {
 		t.Fatalf("Update = %v, %v", changed, err)
 	}
-	if !pendingIP.Load() {
-		t.Fatal("a type change was handed to mihomo at once")
-	}
-	ApplyPending()
-	if pendingIP.Load() {
-		t.Fatal("ApplyPending left the reload pending")
-	}
 	if code, err := CountryCode("8.8.8.8"); err != nil || code != "de" {
 		t.Fatalf("CountryCode = %q, %v", code, err)
+	}
+}
+
+// A damaged file on disk is replaced by a full download: no If-None-Match
+// is sent for it, so a server answering 304 cannot keep it in place.
+func TestEnsureRefetchesADamagedFileInFull(t *testing.T) {
+	useHome(t)
+	resource.SetETag(true)
+	t.Cleanup(func() { resource.SetETag(false) })
+	damaged := []byte("damaged but remembered")
+	write(t, C.Path.MMDB(), damaged)
+	var conditional atomic.Int32
+	var url string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("If-None-Match") != "" {
+			conditional.Add(1)
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"v1"`)
+		_, _ = w.Write(singDB("us"))
+	}))
+	defer srv.Close()
+	url = srv.URL + "/country.mmdb"
+	// The ETag cache remembers the damaged file as this URL's content.
+	cachefile.Cache().SetETagWithHash(url, cachefile.EtagWithHash{Hash: utils.MakeHash(damaged), ETag: `"v0"`, Time: time.Now()})
+	if err := Ensure(MMDB, Use{Countries: true}, url); err != nil {
+		t.Fatalf("Ensure: %v", err)
+	}
+	if conditional.Load() != 0 {
+		t.Fatal("a conditional request was sent for a damaged file")
+	}
+	if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
+		t.Fatalf("after Ensure: %q, %v", code, err)
 	}
 }
 
