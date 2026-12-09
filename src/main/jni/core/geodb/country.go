@@ -106,16 +106,16 @@ const (
 	formatMetaV0  = "Meta-geoip0"
 )
 
-// countryFormat accepts the database types mihomo can read country codes
-// from; anything else (an ASN database in its place, say) is refused.
+// countryFormat picks the record layout as mihomo's IPInstance does:
+// sing-geoip and Meta-geoip0 by name, MaxMind's for every other type
+// (GeoLite2-Country, DBIP, a custom name). Whether the records fit is
+// checked by decoding them, not by the name.
 func countryFormat(databaseType string) (string, error) {
-	switch {
-	case databaseType == formatSing, databaseType == formatMetaV0:
+	switch databaseType {
+	case formatSing, formatMetaV0:
 		return databaseType, nil
-	case strings.Contains(databaseType, "Country"), strings.Contains(databaseType, "City"):
-		return formatMaxmind, nil
 	}
-	return "", fmt.Errorf("not a country database: type %q", databaseType)
+	return formatMaxmind, nil
 }
 
 func lookupCountry(r *maxminddb.Reader, kind string, ip net.IP) ([]string, error) {

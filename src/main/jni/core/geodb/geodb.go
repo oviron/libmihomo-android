@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	http "github.com/metacubex/http"
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/mmdb"
@@ -96,7 +97,7 @@ func Update(kind Kind, use Use) (bool, error) {
 	}
 	release := Hold()
 	defer release()
-	return download(kind, url(kind), use, localValid(kind, use))
+	return download(kind, url(kind), nil, use, localValid(kind, use))
 }
 
 // localValid reports whether the database of kind on disk is valid for use.
@@ -107,8 +108,10 @@ func localValid(kind Kind, use Use) bool {
 }
 
 // Ensure makes sure the database of kind is on disk and valid for use,
-// downloading it from url if not, before anything may read it.
-func Ensure(kind Kind, use Use, url string) error {
+// downloading it from url if not, before anything may read it. A non-empty
+// userAgent is sent instead of the live one: the download belongs to a
+// profile not applied yet, whose global-ua a server may require.
+func Ensure(kind Kind, use Use, url, userAgent string) error {
 	if _, err := Path(kind); err != nil {
 		return err
 	}
@@ -117,7 +120,11 @@ func Ensure(kind Kind, use Use, url string) error {
 	if localValid(kind, use) {
 		return nil
 	}
-	_, err := download(kind, url, use, false)
+	var header http.Header
+	if userAgent != "" {
+		header = http.Header{"User-Agent": {userAgent}}
+	}
+	_, err := download(kind, url, header, use, false)
 	return err
 }
 
@@ -125,7 +132,7 @@ func Ensure(kind Kind, use Use, url string) error {
 // validates. Callers hold writeMu. Unless the file on disk is known valid
 // (localOK), no hash of it is sent: a server answering 304 Not Modified to
 // an If-None-Match for a damaged file would leave it in place.
-func download(kind Kind, url string, use Use, localOK bool) (bool, error) {
+func download(kind Kind, url string, header http.Header, use Use, localOK bool) (bool, error) {
 	path, _ := Path(kind)
 	var oldHash utils.HashType
 	if localOK {
@@ -133,7 +140,7 @@ func download(kind Kind, url string, use Use, localOK bool) (bool, error) {
 			oldHash = utils.MakeHash(buf)
 		}
 	}
-	vehicle := resource.NewHTTPVehicle(url, path, "", nil, downloadTimeout, 0)
+	vehicle := resource.NewHTTPVehicle(url, path, "", header, downloadTimeout, 0)
 	data, hash, err := vehicle.Read(context.Background(), oldHash)
 	if err != nil {
 		return false, fmt.Errorf("can't download %s: %w", kind, err)

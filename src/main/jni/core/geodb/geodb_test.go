@@ -52,11 +52,19 @@ func TestCountryCodeWithoutUsableMMDB(t *testing.T) {
 			t.Fatal("lookup in a corrupt MMDB succeeded")
 		}
 	})
-	t.Run("an ASN database in its place", func(t *testing.T) {
+	t.Run("records that are not a country layout", func(t *testing.T) {
 		useHome(t)
 		write(t, C.Path.MMDB(), testMMDB("GeoLite2-ASN", encString("x"), encString("y")))
 		if _, err := CountryCode("8.8.8.8"); err == nil {
-			t.Fatal("lookup in an ASN database succeeded")
+			t.Fatal("lookup in a database of string records succeeded")
+		}
+	})
+	t.Run("a custom type name with country records", func(t *testing.T) {
+		useHome(t)
+		rec := encMap(map[string][]byte{"country": encMap(map[string][]byte{"iso_code": encString("US")})})
+		write(t, C.Path.MMDB(), testMMDB("CustomGeo", rec, rec))
+		if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
+			t.Fatalf("CountryCode = %q, %v; want us", code, err)
 		}
 	})
 	t.Run("malformed record", func(t *testing.T) {
@@ -105,7 +113,11 @@ func TestValidate(t *testing.T) {
 		ok   bool
 	}{
 		{"country MMDB", MMDB, singDB("us"), true},
-		{"ASN database as the country MMDB", MMDB, asn, false},
+		// mihomo reads any other type name as MaxMind's layout; ASN records
+		// are maps without a country, so they decode to no code, as upstream.
+		{"ASN database as the country MMDB", MMDB, asn, true},
+		{"custom type name, MaxMind records", MMDB, testMMDB("CustomGeo", encMap(map[string][]byte{"country": encMap(map[string][]byte{"iso_code": encString("US")})}), encMap(map[string][]byte{})), true},
+		{"MaxMind layout with a malformed iso_code", MMDB, testMMDB("CustomGeo", encMap(map[string][]byte{"country": encMap(map[string][]byte{"iso_code": encUint(6, 1)})}), encMap(map[string][]byte{})), false},
 		{"country database as ASN", ASN, singDB("us"), false},
 		{"ASN database", ASN, asn, true},
 		{"ASN database with foreign records", ASN, testMMDB("GeoLite2-ASN", encString("x"), encString("y")), false},
@@ -146,6 +158,10 @@ func TestValidateGeoSiteNeedsTheListsInUse(t *testing.T) {
 	}
 	if err := Validate(GeoSite, geosite(t, "cn", "GOOGLE", "category-ads-all"), use); err != nil {
 		t.Fatalf("a complete GeoSite was refused: %v", err)
+	}
+	// cn is what mihomo's own check loads; it is required as before.
+	if err := Validate(GeoSite, geosite(t, "google", "category-ads-all"), use); err == nil {
+		t.Fatal("a GeoSite without cn was accepted")
 	}
 }
 
@@ -276,18 +292,18 @@ func errString(err error) string {
 func TestEnsure(t *testing.T) {
 	useHome(t)
 	srv := serve(t, http.StatusOK, func() []byte { return singDB("us") })
-	if err := Ensure(MMDB, Use{Countries: true}, srv+"/country.mmdb"); err != nil {
+	if err := Ensure(MMDB, Use{Countries: true}, srv+"/country.mmdb", ""); err != nil {
 		t.Fatalf("Ensure of a missing MMDB: %v", err)
 	}
 	if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
 		t.Fatalf("after Ensure: %q, %v", code, err)
 	}
 	// Present and valid: no download (the URL now fails).
-	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none"); err != nil {
+	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none", ""); err != nil {
 		t.Fatalf("Ensure of a valid MMDB downloaded: %v", err)
 	}
 	write(t, C.Path.MMDB(), []byte("damaged"))
-	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none"); err == nil {
+	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none", ""); err == nil {
 		t.Fatal("Ensure accepted a damaged MMDB it could not replace")
 	}
 }
@@ -333,7 +349,7 @@ func TestEnsureRefetchesADamagedFileInFull(t *testing.T) {
 	url = srv.URL + "/country.mmdb"
 	// The ETag cache remembers the damaged file as this URL's content.
 	cachefile.Cache().SetETagWithHash(url, cachefile.EtagWithHash{Hash: utils.MakeHash(damaged), ETag: `"v0"`, Time: time.Now()})
-	if err := Ensure(MMDB, Use{Countries: true}, url); err != nil {
+	if err := Ensure(MMDB, Use{Countries: true}, url, ""); err != nil {
 		t.Fatalf("Ensure: %v", err)
 	}
 	if conditional.Load() != 0 {
@@ -341,6 +357,22 @@ func TestEnsureRefetchesADamagedFileInFull(t *testing.T) {
 	}
 	if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
 		t.Fatalf("after Ensure: %q, %v", code, err)
+	}
+}
+
+// Ensure downloads with the profile's own user agent.
+func TestEnsureSendsTheProfilesUserAgent(t *testing.T) {
+	useHome(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != "profile-ua/1" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write(singDB("us"))
+	}))
+	defer srv.Close()
+	if err := Ensure(MMDB, Use{Countries: true}, srv.URL+"/country.mmdb", "profile-ua/1"); err != nil {
+		t.Fatalf("Ensure with the profile's user agent: %v", err)
 	}
 }
 

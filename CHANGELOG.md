@@ -31,8 +31,8 @@ app and the core together.
   interface, routing mark, keep-alive, TCP concurrency, process lookup,
   unified delay, TFO and MPTCP.
 - A candidate that switches `geodata-mode` and looks countries up gets the
-  country database of its mode downloaded and validated before the parse, or
-  is refused. Without this, mihomo switches the live tunnel to the new mode
+  country database of its mode downloaded (from its own `geox-url`, with its
+  own `global-ua`) and validated before the parse, or is refused. Without this, mihomo switches the live tunnel to the new mode
   for the whole parse and downloads the database only later in it. A live
   GEOIP match in MMDB mode before that ends the process. Which rules use geo
   databases is read with mihomo's own rule parsers, so text inside another
@@ -56,10 +56,13 @@ app and the core together.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
   go through the new `geodb` package. One lock covers our writers and the
   config parse, where mihomo may download a database itself.
-  - A replacement must be a database of the right type in which every record
-    decodes. The check walks all networks: on a laptop, 0.12–0.14 s for the
-    shipped 9.6 MB `GEOIP.metadb` and 0.23–0.26 s for the 10.8 MB `ASN.mmdb`.
-  - A `.dat` must hold every list the config names.
+  - A replacement must be an MMDB in which every record decodes in the layout
+    mihomo reads for its type (`sing-geoip`, `Meta-geoip0`, MaxMind's for
+    any other name). The check walks all networks: on a laptop, 0.12–0.14 s
+    for the shipped 9.6 MB `GEOIP.metadb` and 0.23–0.26 s for the 10.8 MB
+    `ASN.mmdb`.
+  - A `.dat` must hold `cn`, which mihomo's own check loads, and every list
+    the config names.
   - The file is swapped in with one rename.
   - A damaged file on disk is fetched in full, without `If-None-Match`, so a
     `304` cannot keep it.
@@ -98,6 +101,10 @@ applied as upstream does.
   match during that parse can still open a missing MMDB. A live GEOIP code
   missing from the candidate-mode database does not match, and DNS may answer
   AAAA while a candidate that turns `ipv6` on is parsed.
+- If the MMDB file is deleted by something else while GEOIP rules run and a
+  profile without GEOIP rules is parsed, a rule lookup reaches
+  `mmdb.IPInstance`, which ends the process (`component/mmdb/mmdb.go`). No
+  flow of the app deletes it.
 - `go test -race ./configload/` reports races inside mihomo
   (`log.SetLevel`, `DefaultRawConfig` against `ApplyConfig`); CI runs it
   without `-race`.

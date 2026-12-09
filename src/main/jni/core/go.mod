@@ -14,6 +14,7 @@ godebug (
 )
 
 require (
+	github.com/metacubex/http v0.1.8
 	github.com/metacubex/mihomo v1.19.34
 	github.com/miekg/dns v1.1.73
 	github.com/oschwald/maxminddb-golang v1.12.0
@@ -78,7 +79,6 @@ require (
 	github.com/metacubex/gvisor v0.0.0-20260922041103-e2cbcd6e7400 // indirect
 	github.com/metacubex/hkdf v0.1.0 // indirect
 	github.com/metacubex/hpke v0.1.0 // indirect
-	github.com/metacubex/http v0.1.8 // indirect
 	github.com/metacubex/jls-quic-go v0.0.0-20260727080412-732f2fc9a34d // indirect
 	github.com/metacubex/jls-tls v0.0.0-20260723084315-67adc0e2f796 // indirect
 	github.com/metacubex/jsonv2 v0.0.0-20260721082349-16b4998c8f89 // indirect

@@ -138,8 +138,22 @@ func countryRecord(format string) func(any) error {
 				return fmt.Errorf("record of type %T", record)
 			}
 		default:
-			if _, ok := record.(map[string]any); !ok {
+			// What LookupCode decodes: country.iso_code, a string when
+			// present. A record without it has no code, as upstream.
+			m, ok := record.(map[string]any)
+			if !ok {
 				return fmt.Errorf("record of type %T", record)
+			}
+			if c, ok := m["country"]; ok {
+				country, ok := c.(map[string]any)
+				if !ok {
+					return fmt.Errorf("country of type %T", c)
+				}
+				if code, ok := country["iso_code"]; ok {
+					if _, ok := code.(string); !ok {
+						return fmt.Errorf("iso_code of type %T", code)
+					}
+				}
 			}
 		}
 		return nil
@@ -175,13 +189,16 @@ func asnRecord(r *maxminddb.Reader) (func(any) error, error) {
 	}, nil
 }
 
-// needed is the list names a .dat must hold: those the config uses, or
-// "cn", which mihomo's own check loads, when it names none.
+// needed is the list names a .dat must hold: "cn", which mihomo's own check
+// (geodata.Verify) loads, and every list the config uses.
 func needed(codes []string) []string {
-	if len(codes) == 0 {
-		return []string{"cn"}
+	out := []string{"cn"}
+	for _, c := range codes {
+		if !slices.Contains(out, strings.ToLower(c)) {
+			out = append(out, c)
+		}
 	}
-	return codes
+	return out
 }
 
 func requireLists(name string, have, need []string) error {

@@ -83,7 +83,7 @@ func ensureGeo(raw *config.RawConfig, geo geodb.Use) error {
 	if raw.GeodataMode {
 		kind, url = geodb.GeoIP, raw.GeoXUrl.GeoIp
 	}
-	if err := geodb.Ensure(kind, geo, url); err != nil {
+	if err := geodb.Ensure(kind, geo, url, raw.GlobalUA); err != nil {
 		return fmt.Errorf("geodata-mode %v needs the %s database: %w", raw.GeodataMode, kind, err)
 	}
 	return nil
