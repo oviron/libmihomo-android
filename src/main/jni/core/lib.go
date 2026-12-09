@@ -58,6 +58,10 @@ type TunHandler struct {
 // with no rules sends everything DIRECT.
 var errNoConfig = errors.New("no config applied: set up a config before starting the TUN")
 
+// errNoTunFd refuses a start without a TUN to run on. A core without a TUN
+// (ports only) is the startListener action, asked for by name.
+var errNoTunFd = errors.New("no TUN file descriptor; use the startListener action for a core without a TUN")
+
 func (th *TunHandler) start(fd int, device, stack, address, dns string, mtu int) error {
 	runLock.Lock()
 	defer runLock.Unlock()
@@ -183,12 +187,11 @@ func handleStartTun(callback unsafe.Pointer, fd int, device, stack, address, dns
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	stopTunLocked()
-	if fd == 0 {
+	if fd <= 0 {
 		// JNI glue always wraps the callback with new_global before invoking
-		// us; release here so the global ref does not leak when the caller
-		// passes fd=0 (no TUN to start).
+		// us; release here so the global ref does not leak.
 		releaseObject(callback)
-		return nil
+		return errNoTunFd
 	}
 	tunHandler = &TunHandler{
 		callback: callback,

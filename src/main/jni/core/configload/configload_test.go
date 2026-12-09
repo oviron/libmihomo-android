@@ -115,7 +115,7 @@ func TestApplyFailureKeepsTheRunningConfig(t *testing.T) {
 	cases := map[string]string{
 		"rule to an unknown proxy": "mode: direct\nrules:\n  - MATCH,missing-proxy\n",
 		"broken yaml":              "mode: [rule\n",
-		"empty profile":            "mode: rule\n",
+		"empty profile":            "log-level: info\n",
 		// The motivating case: a GEOIP rule with no MMDB on disk and no way
 		// to download one.
 		"geo database unavailable": "mode: direct\ngeox-url:\n  mmdb: http://127.0.0.1:1/country.mmdb\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,p\n",
@@ -175,9 +175,18 @@ rules:
 }
 
 func TestApplyEmptyProfile(t *testing.T) {
-	_, err := Apply(writeProfile(t, home(t), "mode: rule\n"), nil)
-	if !errors.Is(err, ErrEmptyProfile) {
-		t.Fatalf("Apply = %v, want ErrEmptyProfile", err)
+	for _, body := range []string{"", "log-level: info\n"} {
+		if _, err := Apply(writeProfile(t, home(t), body), nil); !errors.Is(err, ErrEmptyProfile) {
+			t.Errorf("Apply(%q) = %v, want ErrEmptyProfile", body, err)
+		}
+	}
+	// A profile that names its mode, or brings only rule providers (for
+	// DNS policy), means it.
+	for _, body := range []string{"mode: direct\n", "mode: global\n",
+		"rule-providers:\n  r: {type: inline, behavior: domain, payload: [example.invalid]}\n"} {
+		if _, err := Apply(writeProfile(t, home(t), body), nil); err != nil {
+			t.Errorf("Apply(%q) = %v, want it accepted", body, err)
+		}
 	}
 }
 

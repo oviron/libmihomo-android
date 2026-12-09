@@ -25,12 +25,22 @@ var (
 	countryOpen sync.Mutex
 )
 
+// openCountry opens path only as a complete country database whose every
+// record decodes: mihomo may be writing the file in place
+// (geodata.InitGeoIP downloads it outside any lock of ours). A partial
+// file lacks the metadata at its end and fails to open; a partial, foreign
+// or damaged one is an error here, tried again on the next lookup, never
+// published. The walk runs once per file (about 0.15 s on a laptop for the
+// shipped GEOIP.metadb).
 func openCountry(path string) (*countryReader, error) {
 	reader, err := maxminddb.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	kind, err := countryFormat(reader.Metadata.DatabaseType)
+	if err == nil {
+		err = walk(reader, countryRecord(kind))
+	}
 	if err != nil {
 		_ = reader.Close()
 		return nil, err

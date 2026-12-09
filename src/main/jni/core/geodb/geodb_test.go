@@ -93,7 +93,7 @@ func TestValidate(t *testing.T) {
 	asn := testMMDB("GeoLite2-ASN", encMap(map[string][]byte{
 		"autonomous_system_number":       encUint(6, 15169),
 		"autonomous_system_organization": encString("Example"),
-	}), encString("not a record"))
+	}), encMap(map[string][]byte{"autonomous_system_number": encUint(6, 13335)}))
 	cases := []struct {
 		name string
 		kind Kind
@@ -105,6 +105,12 @@ func TestValidate(t *testing.T) {
 		{"country database as ASN", ASN, singDB("us"), false},
 		{"ASN database", ASN, asn, true},
 		{"ASN database with foreign records", ASN, testMMDB("GeoLite2-ASN", encString("x"), encString("y")), false},
+		// mihomo reads it, but LookupASN panics on any address it lacks.
+		{"ipinfo ASN database", ASN, testMMDB("ipinfo generic_asn_free.mmdb", encMap(map[string][]byte{"asn": encString("AS1")}), encMap(map[string][]byte{"asn": encString("AS2")})), false},
+		// No description, as the Meta-geoip0 database Flint ships.
+		{"Meta-geoip0 without description", MMDB, testMMDB("Meta-geoip0", encString("us"), []byte{0<<5 | 2, 4, encString("cn")[0], 'c', 'n', encString("private")[0], 'p', 'r', 'i', 'v', 'a', 't', 'e'}), true},
+		// A record deep in the tree, not only at the probed addresses.
+		{"Meta-geoip0 with a malformed record", MMDB, testMMDB("Meta-geoip0", encString("us"), []byte{0<<5 | 1, 4, 0xA1, 7}), false},
 	}
 	for _, c := range cases {
 		if err := Validate(c.kind, c.data, Use{}); (err == nil) != c.ok {
@@ -261,6 +267,47 @@ func errString(err error) string {
 		return "<nil>"
 	}
 	return err.Error()
+}
+
+func TestEnsure(t *testing.T) {
+	useHome(t)
+	srv := serve(t, http.StatusOK, func() []byte { return singDB("us") })
+	if err := Ensure(MMDB, Use{Countries: true}, srv+"/country.mmdb"); err != nil {
+		t.Fatalf("Ensure of a missing MMDB: %v", err)
+	}
+	if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
+		t.Fatalf("after Ensure: %q, %v", code, err)
+	}
+	// Present and valid: no download (the URL now fails).
+	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none"); err != nil {
+		t.Fatalf("Ensure of a valid MMDB downloaded: %v", err)
+	}
+	write(t, C.Path.MMDB(), []byte("damaged"))
+	if err := Ensure(MMDB, Use{Countries: true}, "http://127.0.0.1:1/none"); err == nil {
+		t.Fatal("Ensure accepted a damaged MMDB it could not replace")
+	}
+}
+
+// A new record type is not handed to mihomo's rule reader while rules
+// may copy it; ApplyPending does that later.
+func TestTypeChangeWaitsForApplyPending(t *testing.T) {
+	useHome(t)
+	write(t, C.Path.MMDB(), singDB("us"))
+	meta := testMMDB("Meta-geoip0", encString("de"), encString("cn"))
+	setURL(t, geodata.MmdbUrl, geodata.SetMmdbUrl, serve(t, http.StatusOK, func() []byte { return meta })+"/country.mmdb")
+	if changed, err := Update(MMDB, Use{Countries: true}); err != nil || !changed {
+		t.Fatalf("Update = %v, %v", changed, err)
+	}
+	if !pendingIP.Load() {
+		t.Fatal("a type change was handed to mihomo at once")
+	}
+	ApplyPending()
+	if pendingIP.Load() {
+		t.Fatal("ApplyPending left the reload pending")
+	}
+	if code, err := CountryCode("8.8.8.8"); err != nil || code != "de" {
+		t.Fatalf("CountryCode = %q, %v", code, err)
+	}
 }
 
 func TestUpdateUnknownKind(t *testing.T) {

@@ -95,9 +95,12 @@ extern int  bridgeABI(void);
 }
 #endif
 
-#define LIBCLASH_EXPECTED_BRIDGE_ABI 2
+/* The ABI this JNI layer (libmihomo-jni.so) is built for. It reports it
+ * through nativeJniABI, apart from libclash.so's bridgeABI, so the facade
+ * catches either library being of another ABI (a swapped core ships both). */
+#define LIBCLASH_EXPECTED_BRIDGE_ABI 4
 
-_Static_assert(LIBCLASH_EXPECTED_BRIDGE_ABI == 2,
-               "Update native-lib.cpp + Kotlin EXPECTED_BRIDGE_ABI together when bumping.");
+_Static_assert(LIBCLASH_EXPECTED_BRIDGE_ABI == 4,
+               "Update lib.go bridgeABI + Kotlin EXPECTED_BRIDGE_ABI together when bumping.");
 
 #endif /* VENDORED_LIBCLASH_H */

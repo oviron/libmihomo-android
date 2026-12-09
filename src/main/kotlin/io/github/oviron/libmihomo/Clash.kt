@@ -18,12 +18,16 @@ object Clash {
         initFailure = try {
             System.load(resolveLib(nativeLibDir, "libclash.so"))
             System.load(resolveLib(nativeLibDir, "libmihomo-jni.so"))
+            // Each library is checked: a core loaded from another directory
+            // brings both, and either may be of another ABI. A JNI layer
+            // older than ABI 4 has no nativeJniABI and fails here too.
+            val jniAbi = nativeJniABI()
+            check(jniAbi == EXPECTED_BRIDGE_ABI) {
+                "libmihomo-jni ABI mismatch: facade expects $EXPECTED_BRIDGE_ABI, .so reports $jniAbi"
+            }
             val abi = nativeBridgeABI()
-            if (abi != EXPECTED_BRIDGE_ABI) {
-                throw IllegalStateException(
-                    "libclash bridge ABI mismatch: facade expects " +
-                            "$EXPECTED_BRIDGE_ABI, .so reports $abi"
-                )
+            check(abi == EXPECTED_BRIDGE_ABI) {
+                "libclash bridge ABI mismatch: facade expects $EXPECTED_BRIDGE_ABI, .so reports $abi"
             }
             loaded = true
             null
@@ -161,6 +165,9 @@ object Clash {
 
     @JvmStatic
     private external fun nativeBridgeABI(): Int
+
+    @JvmStatic
+    private external fun nativeJniABI(): Int
 
     @JvmStatic
     private external fun nativeInvokeAction(data: String, cb: InvokeInterface)

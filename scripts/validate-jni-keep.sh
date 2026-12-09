@@ -76,9 +76,34 @@ echo
 echo "== Native methods declared in Kotlin =="
 sed 's@^@  @' "$WORK/native_funs"
 
+# 5. Every Kotlin external fun has its JNI function in the C++ glue, and
+#    every JNI function has its external fun. Names only: a changed
+#    signature is caught at load by the facade's ABI checks
+#    (nativeJniABI / nativeBridgeABI against EXPECTED_BRIDGE_ABI).
+grep -rhoE 'Java_io_github_oviron_libmihomo_Clash_[A-Za-z0-9_]+' "$CPP_DIR" 2>/dev/null \
+    | sed -E 's@^Java_io_github_oviron_libmihomo_Clash_@@' | sort -u > "$WORK/cpp_funs"
+echo
+echo "== Kotlin external funs vs C++ JNI functions =="
+while IFS= read -r fn; do
+    [ -z "$fn" ] && continue
+    if grep -qxF "$fn" "$WORK/cpp_funs"; then
+        echo "  OK   $fn"
+    else
+        echo "  FAIL $fn   (external fun without a JNI function in $CPP_DIR)"
+        FAIL=1
+    fi
+done < "$WORK/native_funs"
+while IFS= read -r fn; do
+    [ -z "$fn" ] && continue
+    grep -qxF "$fn" "$WORK/native_funs" || {
+        echo "  FAIL $fn   (JNI function without an external fun)"
+        FAIL=1
+    }
+done < "$WORK/cpp_funs"
+
 if [ "$FAIL" -ne 0 ]; then
     echo
-    echo "FAIL: at least one JNI-looked-up class is not covered by consumer-rules.pro" >&2
+    echo "FAIL: JNI lookups, keep rules or native declarations do not match" >&2
     echo "Add the corresponding -keep rule before tagging a release." >&2
     exit 1
 fi

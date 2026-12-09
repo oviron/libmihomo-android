@@ -2,7 +2,6 @@ package geodb
 
 import (
 	"fmt"
-	"net"
 	"slices"
 	"strings"
 
@@ -42,18 +41,6 @@ func (u Use) Kinds() []Kind {
 	return kinds
 }
 
-// Probe addresses for a decode check of a replacement MMDB.
-var probes = []net.IP{net.ParseIP("8.8.8.8"), net.ParseIP("1.1.1.1"), net.ParseIP("2001:4860:4860::8888")}
-
-// probesFor skips the IPv6 probe in an IPv4-only database, where the
-// lookup is an error by design.
-func probesFor(r *maxminddb.Reader) []net.IP {
-	if r.Metadata.IPVersion == 4 {
-		return probes[:2]
-	}
-	return probes
-}
-
 // Validate checks that data is a database of kind that mihomo can read and
 // that holds every list use names (for the .dat files; MMDBs are checked
 // by type and by decoding probe records).
@@ -63,20 +50,15 @@ func Validate(kind Kind, data []byte, use Use) error {
 	}
 	switch kind {
 	case MMDB:
-		return validateMMDB(data, func(r *maxminddb.Reader) error {
+		return validateMMDB(data, func(r *maxminddb.Reader) (func(any) error, error) {
 			format, err := countryFormat(r.Metadata.DatabaseType)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			for _, ip := range probesFor(r) {
-				if _, err := lookupCountry(r, format, ip); err != nil {
-					return fmt.Errorf("record for %s: %w", ip, err)
-				}
-			}
-			return nil
+			return countryRecord(format), nil
 		})
 	case ASN:
-		return validateMMDB(data, validateASN)
+		return validateMMDB(data, asnRecord)
 	case GeoIP:
 		var list router.GeoIPList
 		if err := proto.Unmarshal(data, &list); err != nil {
@@ -101,38 +83,96 @@ func Validate(kind Kind, data []byte, use Use) error {
 	return fmt.Errorf("unknown geo database: %q", kind)
 }
 
-func validateMMDB(data []byte, check func(*maxminddb.Reader) error) error {
+// validateMMDB opens data and walks every network in it, decoding each
+// record and checking it with the record check pick returns for the
+// database's type. maxminddb's own Verify is stricter than mihomo needs
+// and refuses databases mihomo reads (Meta-geoip0 has no description).
+func validateMMDB(data []byte, pick func(*maxminddb.Reader) (func(any) error, error)) error {
 	reader, err := maxminddb.FromBytes(data)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = reader.Close() }()
-	return check(reader)
+	check, err := pick(reader)
+	if err != nil {
+		return err
+	}
+	return walk(reader, check)
 }
 
-// validateASN accepts the types mihomo's ASNReader.LookupASN reads.
-func validateASN(r *maxminddb.Reader) error {
-	var record any
-	switch r.Metadata.DatabaseType {
-	case "GeoLite2-ASN", "DBIP-ASN-Lite (compat=GeoLite2-ASN)":
-		record = &struct {
-			Number uint32 `maxminddb:"autonomous_system_number"`
-			Org    string `maxminddb:"autonomous_system_organization"`
-		}{}
-	case "ipinfo generic_asn_free.mmdb":
-		record = &struct {
-			ASN  string `maxminddb:"asn"`
-			Name string `maxminddb:"name"`
-		}{}
-	default:
-		return fmt.Errorf("not an ASN database mihomo reads: type %q", r.Metadata.DatabaseType)
-	}
-	for _, ip := range probesFor(r) {
-		if err := r.Lookup(ip, record); err != nil {
-			return fmt.Errorf("record for %s: %w", ip, err)
+// walk decodes the record of every network and checks it.
+func walk(r *maxminddb.Reader, check func(any) error) error {
+	it := r.Networks(maxminddb.SkipAliasedNetworks)
+	for it.Next() {
+		var record any
+		network, err := it.Network(&record)
+		if err != nil {
+			return err
+		}
+		if err := check(record); err != nil {
+			return fmt.Errorf("record for %s: %w", network, err)
 		}
 	}
-	return nil
+	return it.Err()
+}
+
+// countryRecord checks a record has the shape mihomo's IPReader.LookupCode
+// reads for format without failing.
+func countryRecord(format string) func(any) error {
+	return func(record any) error {
+		switch format {
+		case formatSing:
+			if _, ok := record.(string); !ok {
+				return fmt.Errorf("code of type %T", record)
+			}
+		case formatMetaV0:
+			switch v := record.(type) {
+			case string:
+			case []any:
+				for _, item := range v {
+					if _, ok := item.(string); !ok {
+						return fmt.Errorf("code of type %T", item)
+					}
+				}
+			default:
+				return fmt.Errorf("record of type %T", record)
+			}
+		default:
+			if _, ok := record.(map[string]any); !ok {
+				return fmt.Errorf("record of type %T", record)
+			}
+		}
+		return nil
+	}
+}
+
+// asnRecord accepts the GeoLite2 ASN layout mihomo's ASNReader.LookupASN
+// reads. The "ipinfo generic_asn_free.mmdb" type it also reads is refused:
+// LookupASN slices its asn field as ASN[2:], which panics for any address
+// the database lacks (upstream: component/mmdb/reader.go, LookupASN).
+func asnRecord(r *maxminddb.Reader) (func(any) error, error) {
+	switch r.Metadata.DatabaseType {
+	case "GeoLite2-ASN", "DBIP-ASN-Lite (compat=GeoLite2-ASN)":
+	default:
+		return nil, fmt.Errorf("not an ASN database this core reads safely: type %q", r.Metadata.DatabaseType)
+	}
+	return func(record any) error {
+		m, ok := record.(map[string]any)
+		if !ok {
+			return fmt.Errorf("record of type %T", record)
+		}
+		if n, ok := m["autonomous_system_number"]; ok {
+			if _, ok := n.(uint64); !ok {
+				return fmt.Errorf("autonomous_system_number of type %T", n)
+			}
+		}
+		if o, ok := m["autonomous_system_organization"]; ok {
+			if _, ok := o.(string); !ok {
+				return fmt.Errorf("autonomous_system_organization of type %T", o)
+			}
+		}
+		return nil
+	}, nil
 }
 
 // needed is the list names a .dat must hold: those the config uses, or

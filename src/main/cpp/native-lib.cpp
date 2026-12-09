@@ -97,6 +97,13 @@ Java_io_github_oviron_libmihomo_Clash_nativeBridgeABI(JNIEnv *env, jclass clazz)
     return bridgeABI();
 }
 
+// The ABI this JNI layer was built for, checked apart from libclash.so's.
+extern "C"
+JNIEXPORT jint JNICALL
+Java_io_github_oviron_libmihomo_Clash_nativeJniABI(JNIEnv *env, jclass clazz) {
+    return LIBCLASH_EXPECTED_BRIDGE_ABI;
+}
+
 
 static jmethodID m_tun_interface_protect;
 static jmethodID m_tun_interface_resolve_process;
