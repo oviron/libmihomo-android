@@ -22,10 +22,13 @@ func unsupported(raw *config.RawConfig, noFakeTCP bool) error {
 		if !strings.EqualFold(str(p["type"]), "hysteria") {
 			continue
 		}
-		for _, key := range []string{"protocol", "obfs-protocol"} {
-			if strings.EqualFold(str(p[key]), "faketcp") {
-				return fmt.Errorf("proxy %q uses Hysteria faketcp, which this build leaves out (it needs root); use udp or wechat-video", str(p["name"]))
-			}
+		// mihomo's NewHysteria lets obfs-protocol override protocol.
+		transport := str(p["protocol"])
+		if obfs := str(p["obfs-protocol"]); obfs != "" {
+			transport = obfs
+		}
+		if strings.EqualFold(transport, "faketcp") {
+			return fmt.Errorf("proxy %q uses Hysteria faketcp, which this build leaves out (it needs root); use udp or wechat-video", str(p["name"]))
 		}
 	}
 	return nil

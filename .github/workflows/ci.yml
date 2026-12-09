@@ -144,6 +144,14 @@ jobs:
         working-directory: src/main/jni/core
         run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ ./connpage/ && go test ./configload/
 
+      # reply has a streaming encoder (encoding/json/v2) and a v1 fallback;
+      # the fallback is what a toolchain without the experiment builds.
+      - name: go test (reply without encoding/json/v2)
+        working-directory: src/main/jni/core
+        env:
+          GOEXPERIMENT: nojsonv2
+        run: go test ./reply/
+
       - name: go test (tools/sign-aar)
         working-directory: tools/sign-aar
         run: |

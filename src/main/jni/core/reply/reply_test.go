@@ -77,10 +77,6 @@ func TestEncodeRefusesOversizedValue(t *testing.T) {
 	if !got.Refused || decode(t, got.JSON).Code != CodeError {
 		t.Fatalf("oversized value not refused: Refused=%v", got.Refused)
 	}
-	// Encoding stops at the limit instead of building the whole value.
-	if got.Size > MaxBytes {
-		t.Fatalf("encoded %d bytes before refusing", got.Size)
-	}
 }
 
 // The cap covers the whole envelope, not only the data: data that fits
@@ -98,6 +94,21 @@ func TestEncodeCapsTheWholeEnvelope(t *testing.T) {
 	fits := strings.Repeat("x", MaxBytes-4096)
 	if got, _ := Encode("1", "getProxies", CodeSuccess, fits); got.Refused || len(got.JSON) > MaxBytes {
 		t.Fatalf("a reply under the limit: Refused=%v len=%d", got.Refused, len(got.JSON))
+	}
+}
+
+// A huge id cannot carry the refusal past the cap.
+func TestEncodeCapsTheHead(t *testing.T) {
+	got, err := Encode(strings.Repeat("i", MaxBytes), "getConfig", CodeSuccess, "small")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := decode(t, got.JSON)
+	if !got.Refused || d.Code != CodeError || d.ID != "" || len(got.JSON) > MaxHeadBytes+512 {
+		t.Fatalf("Refused=%v code=%d id=%q len=%d", got.Refused, d.Code, d.ID, len(got.JSON))
+	}
+	if !strings.Contains(string(d.Data), TooLarge) {
+		t.Fatalf("refusal = %s", d.Data)
 	}
 }
 

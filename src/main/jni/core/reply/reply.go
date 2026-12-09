@@ -41,17 +41,26 @@ type Encoded struct {
 // envelopeTail is the room the envelope needs around the data.
 const envelopeTail = len(`,"data":`) + len(`,"code":-1}`)
 
+// MaxHeadBytes bounds the encoded id and method. A longer head is refused
+// with an empty id: echoing it would let the refusal itself pass MaxBytes,
+// and no caller sends such an id.
+const MaxHeadBytes = 1 << 10
+
 // Encode builds the envelope for data. A string payload is measured before
 // it is escaped, so an oversized one is refused without being copied; any
 // other value is encoded into a buffer that refuses to grow past the
 // limit, so an oversized one is never built whole.
 func Encode(id, method string, code int, data any) (Encoded, error) {
-	head, err := json.Marshal(struct {
-		ID     string `json:"id"`
-		Method string `json:"method"`
-	}{id, method})
+	head, err := encodeHead(id, method)
 	if err != nil {
 		return Encoded{}, err
+	}
+	if len(head) > MaxHeadBytes {
+		size := len(head)
+		if head, err = encodeHead("", truncate(method, 64)); err != nil {
+			return Encoded{}, err
+		}
+		return refuse(head, "request id/method", size)
 	}
 	budget := MaxBytes - len(head) - envelopeTail
 	if s, ok := data.(string); ok && len(s) > budget {
@@ -68,6 +77,20 @@ func Encode(id, method string, code int, data any) (Encoded, error) {
 }
 
 var errLimit = errors.New("reply over the limit")
+
+func encodeHead(id, method string) ([]byte, error) {
+	return json.Marshal(struct {
+		ID     string `json:"id"`
+		Method string `json:"method"`
+	}{id, method})
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}
 
 func refuse(head []byte, method string, size int) (Encoded, error) {
 	msg := fmt.Sprintf("%s: %s reply of more than %d bytes exceeds the %d-byte limit", TooLarge, method, size, MaxBytes)

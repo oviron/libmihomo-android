@@ -222,12 +222,13 @@ small:
 | Method | `data` | Reply |
 | :--- | :--- | :--- |
 | `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
-| `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of `N` connections from `M`, most recently started first, plus `connectionsTotal` and `offset`; without it, every connection as before. |
+| `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of up to `N` connections from `M` (both 0..2³¹−1), most recently started first with ties in ID order, plus `connectionsTotal` and `offset`; without it, every connection as before. Each call pages a fresh snapshot. |
 | `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
 
 A reply over 16 MiB (the whole envelope) is replaced by `code: -1` and
 `data: "too_large: <method> …"`; encoding stops as soon as it passes the
-limit. Page large connection lists with `limit`/`offset` instead.
+limit. A request whose id and method encode to more than 1 KiB is answered
+with that error and an empty id. Page large connection lists with `limit`/`offset` instead.
 
 A core that lacks an action answers `code: -1` with
 `data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions

@@ -1,22 +1,30 @@
 // Package connpage cuts mihomo's connection snapshot into pages, so a
 // consumer with thousands of open connections asks for the part it shows.
+// Each call pages a fresh snapshot: connections that open or close between
+// two calls move the pages, so a page is consistent only within itself.
 package connpage
 
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
+	"strings"
 
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 // Params are the optional paging parameters of getConnections and
-// subscribeConnections. Limit <= 0 means every connection, the full
-// snapshot older consumers get.
+// subscribeConnections. Limit 0 means every connection, the full snapshot
+// older consumers get. Both are 0..MaxParam.
 type Params struct {
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
 }
+
+// MaxParam bounds limit and offset, far above any connection count and
+// within int on 32-bit ABIs.
+const MaxParam = math.MaxInt32
 
 // Parse reads Params from action data: nothing (older consumers), a JSON
 // string or object {"limit":N,"offset":M}, or a bare number as the limit.
@@ -33,11 +41,14 @@ func Parse(data any) (Params, error) {
 			return p, fmt.Errorf("connections params: %w", err)
 		}
 	case float64:
+		if v != math.Trunc(v) || v < 0 || v > MaxParam {
+			return p, fmt.Errorf("connections params: limit %v is not an integer in 0..%d", v, MaxParam)
+		}
 		p.Limit = int(v)
 	case json.Number:
 		n, err := v.Int64()
-		if err != nil {
-			return p, fmt.Errorf("connections params: %w", err)
+		if err != nil || n < 0 || n > MaxParam {
+			return p, fmt.Errorf("connections params: limit %s is not an integer in 0..%d", v, MaxParam)
 		}
 		p.Limit = int(n)
 	case map[string]any:
@@ -48,8 +59,8 @@ func Parse(data any) (Params, error) {
 	default:
 		return p, fmt.Errorf("connections params: unsupported %T", data)
 	}
-	if p.Limit < 0 || p.Offset < 0 {
-		return p, fmt.Errorf("connections params: negative limit or offset")
+	if p.Limit < 0 || p.Offset < 0 || p.Limit > MaxParam || p.Offset > MaxParam {
+		return Params{}, fmt.Errorf("connections params: limit and offset must be in 0..%d", MaxParam)
 	}
 	return p, nil
 }
@@ -63,7 +74,8 @@ type Page struct {
 }
 
 // Encode encodes snapshot as before when p has no limit; otherwise the
-// page of p.Limit connections from p.Offset, most recently started first.
+// page of up to p.Limit connections from p.Offset, most recently started
+// first, ties broken by ID so equal start times keep one order.
 // snapshot.Connections is reordered and cut.
 func Encode(snapshot *statistic.Snapshot, p Params) []byte {
 	if p.Limit <= 0 {
@@ -72,11 +84,14 @@ func Encode(snapshot *statistic.Snapshot, p Params) []byte {
 	}
 	total := len(snapshot.Connections)
 	slices.SortFunc(snapshot.Connections, func(a, b *statistic.TrackerInfo) int {
-		return b.Start.Compare(a.Start)
+		if c := b.Start.Compare(a.Start); c != 0 {
+			return c
+		}
+		return strings.Compare(a.UUID.String(), b.UUID.String())
 	})
 	start := min(p.Offset, total)
-	end := min(start+p.Limit, total)
-	snapshot.Connections = snapshot.Connections[start:end]
+	n := min(p.Limit, total-start) // never start+limit: it can overflow
+	snapshot.Connections = snapshot.Connections[start : start+n]
 	data, _ := json.Marshal(Page{Snapshot: snapshot, ConnectionsTotal: total, Offset: start})
 	return data
 }

@@ -27,4 +27,23 @@ rules:
 	if err := unsupported(raw, true); err != nil {
 		t.Fatalf("udp Hysteria refused: %v", err)
 	}
+
+	// obfs-protocol overrides protocol, as in mihomo's NewHysteria.
+	for _, c := range []struct {
+		protocol, obfs string
+		refused        bool
+	}{
+		{"faketcp", "udp", false},
+		{"udp", "faketcp", true},
+		{"", "faketcp", true},
+	} {
+		p := map[string]any{"name": "h", "type": "hysteria", "protocol": c.protocol}
+		if c.obfs != "" {
+			p["obfs-protocol"] = c.obfs
+		}
+		raw.Proxy = []map[string]any{p}
+		if err := unsupported(raw, true); (err != nil) != c.refused {
+			t.Errorf("protocol %q obfs-protocol %q: %v, want refused=%v", c.protocol, c.obfs, err, c.refused)
+		}
+	}
 }

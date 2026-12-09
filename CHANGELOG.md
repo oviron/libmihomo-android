@@ -60,10 +60,11 @@ app and the core together.
   types, groups with their members, provider names and the rule count, with
   the keys of `getConfig` but without proxy settings. `getConfig` is kept.
 - Optional paging `{"limit": N, "offset": M}` for `getConnections` and
-  `subscribeConnections`, as a JSON string or object (or a bare number as the
-  limit): a page of the most recently started connections plus
-  `connectionsTotal` and `offset`. Without it the full snapshot is sent as
-  before.
+  `subscribeConnections`, as a JSON string or object, or a bare number as the
+  limit. Both must be integers in 0..2³¹−1. A page holds the most recently
+  started connections, ties in ID order, plus `connectionsTotal` and
+  `offset`; each call pages a fresh snapshot. Without paging the full
+  snapshot is sent as before.
 - Optional `memory-limit-mb` in the init params sets the Go runtime's soft
   memory limit (`debug.SetMemoryLimit`); 0 or absent leaves it unchanged, a
   value outside 1..65536 is ignored with a warning.
@@ -76,14 +77,18 @@ app and the core together.
   `code: -1` and `too_large: <method> …`. A string payload is measured
   before it is escaped; any other value is streamed through
   `encoding/json/v2` (with v1 output) and encoding stops at the limit, so an
-  oversized reply is never built whole. Every reply over 1 MiB is logged
-  with its method and size. A reply that cannot be encoded now answers with an
+  oversized reply is never built whole. A toolchain without that package
+  (before Go 1.27, or `GOEXPERIMENT=nojsonv2`) uses v1, then checks. An id
+  and method over 1 KiB are refused with an empty id, so the refusal itself
+  stays under the cap. Every reply over 1 MiB is logged with its method and
+  size. A reply that cannot be encoded now answers with an
   error instead of never calling back. The envelope is built once around
   the encoded data instead of being marshaled a second time.
 - The default build tags add `no_fake_tcp`: Hysteria's faketcp transport
   needs root and cannot work in an app. A profile with a faketcp Hysteria
-  proxy is refused at apply time with an error naming the proxy (proxies
-  inside providers still fail only on connect).
+  proxy is refused at apply time with an error naming the proxy. The
+  effective transport is checked: `obfs-protocol` overrides `protocol`, as
+  in mihomo. Proxies inside providers still fail only on connect.
 - Corrected `MAINTENANCE.md` (the `godebug` settings, where the AGP, Kotlin
   and Gradle versions are pinned) and the `quickSetup` example in the README.
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
