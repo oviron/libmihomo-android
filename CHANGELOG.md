@@ -8,6 +8,107 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+**`bridgeABI` 4.** `startTUN` now returns its error, so the JNI signature
+changed. The facade checks the JNI layer (`libmihomo-jni.so`, new
+`nativeJniABI`) and `libclash.so` (`bridgeABI`) separately against
+`EXPECTED_BRIDGE_ABI`. An app built for ABI 3 refuses this core at
+`Clash.load`, and this facade refuses an ABI-3 core or JNI layer. Update the
+app and the core together.
+
+### Security
+- A config that fails no longer replaces the running one. Before, any parse
+  error (including a rule whose geo database is missing and cannot be
+  downloaded) applied mihomo's default config, which has no rules, and a live
+  tunnel sent everything DIRECT. `setupConfig` and `quickSetup` now return the
+  error and leave the running config, its listeners, the proxy-group order and
+  the geo databases kept up to date as they were; on a cold start nothing is
+  applied.
+- A candidate's tunnel mode no longer reaches the running tunnel while the
+  candidate parses. mihomo applies a candidate's general settings for the
+  whole parse, which can last minutes while a geo database downloads, and a
+  candidate with `mode: direct` routed the live tunnel DIRECT meanwhile. The
+  settings parsing only copies are now parsed with the live values: mode,
+  interface, routing mark, keep-alive, TCP concurrency, process lookup,
+  unified delay, TFO and MPTCP.
+- A candidate that switches `geodata-mode` and looks countries up gets the
+  country database of its mode downloaded (from its own `geox-url`, with its
+  own `global-ua`) and validated before the parse, or is refused. Without this, mihomo switches the live tunnel to the new mode
+  for the whole parse and downloads the database only later in it. A live
+  GEOIP match in MMDB mode before that ends the process. Which rules use geo
+  databases is read with mihomo's own rule parsers, so text inside another
+  rule's payload is not mistaken for one.
+- `startTUN` refuses to start while no config is applied, or without a file
+  descriptor (a core without a TUN is the `startListener` action). It
+  returns why it did not start: the facade's `startTUN` returns `String?`,
+  null once the TUN runs. On any failure the passed `fd` is closed; an
+  invalid address used to leave it open.
+- `getCountryCode` and geo updates no longer end the process through
+  mihomo's `log.Fatalln` when `GEOIP.metadb` or `ASN.mmdb` is missing or
+  damaged. `getCountryCode` reads the MMDB through its own reader:
+  - it opens a file only once every record decodes, so a partial file is
+    never used;
+  - the reader and its record type are published together and never closed
+    under a lookup;
+  - a missing, partial, foreign or malformed database is an error
+    (`code` -1), tried again on the next lookup.
+
+### Changed
+- Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
+  go through the new `geodb` package. One lock covers our writers and the
+  config parse, where mihomo may download a database itself.
+  - A replacement must be an MMDB in which every record decodes in the layout
+    mihomo reads for its type (`sing-geoip`, `Meta-geoip0`, MaxMind's for
+    any other name). The check walks all networks: on a laptop, 0.12–0.14 s
+    for the shipped 9.6 MB `GEOIP.metadb` and 0.23–0.26 s for the 10.8 MB
+    `ASN.mmdb`.
+  - A `.dat` must hold `cn`, which mihomo's own check loads, and every list
+    the config names.
+  - The file is swapped in with one rename.
+  - A damaged file on disk is fetched in full, without `If-None-Match`, so a
+    `304` cannot keep it.
+  - ASN databases of the `ipinfo` type are refused: mihomo's `LookupASN`
+    panics on any address they lack.
+  - The scheduled update covers the databases the accepted config reads, not
+    mihomo's sticky `geodata.*Enable` flags, which a refused config also sets.
+  - `updateGeoData` with an unknown `geo-type` is now an error.
+- `scripts/validate-jni-keep.sh` also pairs every Kotlin `external fun` with
+  its JNI function.
+
+Group selections are still set after mihomo applies the config and
+initializes its providers, as in 0.3.16. A profile with nothing in it is
+applied as upstream does.
+
+### Known limitations (upstream mihomo)
+- Providers are initialized as upstream does, after the config is published
+  (`hub/executor/executor.go`, `loadProvider`). A provider that fails to
+  load is only logged: a RULE-SET without content matches nothing, and a
+  group of an empty provider routes DIRECT. This is unchanged from 0.3.16.
+- `component/mmdb/mmdb.go`: GEOIP and IP-ASN rules read a global reader
+  behind a `sync.Once` that `ReloadIP`/`ReloadASN` reset after an update. A
+  rule copying the reader at that moment can see it half written. The update
+  loads the new file at once and never unmaps the old one, where mihomo's own
+  updater closes it first.
+- `constant/path.go` `MMDB()`/`ASN()` write a package global on every call;
+  this package serializes its own calls only.
+- mihomo writes geo files outside our lock when a provider loads or refreshes
+  and its classical rules need a database (`geodata.Init*`). `getCountryCode`
+  does not use such a file until it is complete.
+- During a parse, the candidate's geodata mode, loader, site matcher, geo
+  URLs, user agent, ETag switch and `ipv6` apply to the running tunnel, as
+  upstream (`temporaryUpdateGeneral`). For a candidate with country lookups
+  the candidate-mode database is ensured first. A candidate without them
+  that switches from `.dat` to MMDB mode is parsed as in 0.3.16: a live GEOIP
+  match during that parse can still open a missing MMDB. A live GEOIP code
+  missing from the candidate-mode database does not match, and DNS may answer
+  AAAA while a candidate that turns `ipv6` on is parsed.
+- If the MMDB file is deleted by something else while GEOIP rules run and a
+  profile without GEOIP rules is parsed, a rule lookup reaches
+  `mmdb.IPInstance`, which ends the process (`component/mmdb/mmdb.go`). No
+  flow of the app deletes it.
+- `go test -race ./configload/` reports races inside mihomo
+  (`log.SetLevel`, `DefaultRawConfig` against `ApplyConfig`); CI runs it
+  without `-race`.
+
 ## [0.3.16] — 2026-12-07
 
 ### Security

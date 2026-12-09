@@ -83,7 +83,7 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 | `bridgeABI(): Int` | Версия нативного ABI-контракта (`EXPECTED_BRIDGE_ABI`). |
 | `invokeAction(data, cb)` | Выполняет JSON-действие ядра (`src/main/jni/core/action.go`, ~30 методов). |
 | `quickSetup(initJson, setupJson, cb)` | Инициализация mihomo и применение профиля за один вызов. |
-| `startTUN(fd, cb, device, stack, address, dns, mtu)` | Запускает TUN на переданном `detachFd()` (библиотека берёт владение fd). |
+| `startTUN(fd, cb, device, stack, address, dns, mtu): String?` | Запускает TUN на переданном `detachFd()` (библиотека берёт владение fd). Возвращает null, если TUN работает, иначе причину отказа (например, конфиг ещё не применён); fd тогда закрыт. |
 | `stopTun()` | Останавливает TUN и закрывает fd (идемпотентно). |
 | `setEventListener(cb)` | Подписка на push-события ядра (соединения, логи, трафик). |
 | `getTraffic()` / `getTotalTraffic()` | Текущая скорость и суммарный трафик (JSON). |

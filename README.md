@@ -164,8 +164,9 @@ class MyVpnService : android.net.VpnService(), TunInterface {
 }
 
 // 5. Hand over the detached TUN fd (do not close ParcelFileDescriptor yourself).
+//    Start it only after quickSetup succeeded; null means the TUN runs.
 val tunFd = builder.establish()!!.detachFd()
-Clash.startTUN(
+val tunError = Clash.startTUN(
     fd = tunFd,
     cb = myVpnService,
     device = "my-vpn-app",
@@ -174,6 +175,7 @@ Clash.startTUN(
     dns = "1.1.1.1,1.0.0.1",
     mtu = 1400,                // <=0 falls back to 9000
 )
+if (tunError != null) Log.e(TAG, "TUN not started: $tunError") // fd is already closed
 
 // 6. Subscribe to push events (connections, logs, traffic).
 Clash.setEventListener { event -> /* JSON payload; see action.go */ }
@@ -199,7 +201,7 @@ Clash.stopTun()
 | `bridgeABI(): Int` | Native boundary ABI version; compare against `EXPECTED_BRIDGE_ABI`. |
 | `invokeAction(data, cb)` | Dispatches a JSON action document (`src/main/jni/core/action.go`, ~30 methods). |
 | `quickSetup(initJson, setupJson, cb)` | One-shot mihomo init + profile apply; empty result string means success. |
-| `startTUN(fd, cb, device, stack, address, dns, mtu)` | Starts the TUN listener and takes ownership of detached `fd`. |
+| `startTUN(fd, cb, device, stack, address, dns, mtu): String?` | Starts the TUN listener and takes ownership of detached `fd`. Returns null once it runs, otherwise the reason (for example no config applied yet); `fd` is then closed. |
 | `stopTun()` | Stops the TUN listener and closes its fd. Idempotent. |
 | `setEventListener(cb)` | Registers a push-event sink (`null` to clear). |
 | `getTraffic(): String` | Current bytes/sec snapshot (JSON). |

@@ -5,7 +5,6 @@ package main
 import (
 	b "bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -13,17 +12,17 @@ import (
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/inbound"
-	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 
+	"github.com/oviron/libmihomo-android/configload"
 	"github.com/oviron/libmihomo-android/dnsquery"
+	"github.com/oviron/libmihomo-android/geodb"
 )
 
 // Mihomo profile filename inside the consumer-supplied home directory.
@@ -34,6 +33,7 @@ const configFileName = "config.yaml"
 // must be atomic.
 var (
 	currentConfig     *config.Config
+	geoInUse          geodb.Use // what currentConfig reads from the geo databases; under runLock
 	version           atomic.Int32
 	isRunning         atomic.Bool
 	isInit            atomic.Bool
@@ -71,22 +71,6 @@ func updateListeners() {
 	listener.ReCreateShadowSocks(general.ShadowSocksConfig, tunnel.Tunnel)
 	listener.ReCreateVmess(general.VmessConfig, tunnel.Tunnel)
 	listener.ReCreateTuic(general.TuicServer, tunnel.Tunnel)
-}
-
-func patchSelectGroup(mapping map[string]string) {
-	for name, proxy := range allProxies() {
-		outbound, ok := proxy.(*adapter.Proxy)
-		if !ok {
-			continue
-		}
-		selector, ok := outbound.ProxyAdapter.(outboundgroup.SelectAble)
-		if !ok {
-			continue
-		}
-		if selected, exist := mapping[name]; exist {
-			selector.ForceSet(selected)
-		}
-	}
 }
 
 func defaultSetupParams() *SetupParams {
@@ -172,65 +156,34 @@ func updateConfig(params *UpdateParams) {
 	updateListeners()
 }
 
-// applyConfig parses config.yaml once, applies it to mihomo, and falls back
-// to the embedded default on any failure so the VPN stays up; the first
-// error from read > unmarshal > parse is returned for the caller to surface.
+// applyConfig applies config.yaml through configload.Apply, which parses
+// it without touching the running tunnel, fetches the providers it lacks
+// and sets the selections before mihomo runs it. On any error what runs
+// stays as it was: the live config, its listeners, the group order and the
+// geo databases kept up to date. With nothing applied yet (a cold start),
+// nothing is applied, so the caller sees the error and starts no tunnel
+// (startTUN refuses one without a config). Falling back to mihomo's default
+// config instead would route a running tunnel DIRECT.
 func applyConfig(params *SetupParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
 	configPath := filepath.Join(C.Path.HomeDir(), configFileName)
 
-	var (
-		raw  *config.RawConfig
-		uerr error
-		perr error
-	)
-	buf, rerr := readFile(configPath)
-	if rerr == nil {
-		raw, uerr = config.UnmarshalRawConfig(buf)
+	profile, err := configload.Apply(configPath, params.SelectedMap)
+	if err != nil {
+		log.Errorln("[Config] %s not applied, keeping the running config: %v", configFileName, err)
+		return err
 	}
-	if raw != nil {
-		// Snapshot YAML group order before ParseRawConfig — it calls
-		// proxyGroupsDagSort which reorders raw.ProxyGroup in place.
-		captureProxyGroupOrder(raw)
-		currentConfig, perr = config.ParseRawConfig(raw)
-	}
-	if currentConfig == nil {
-		currentConfig, _ = config.ParseRawConfig(config.DefaultRawConfig())
-	}
-	// executor.ApplyConfig(force=true) runs mihomo's own updateListeners,
-	// so our local updateListeners is redundant here (it stays useful for
-	// the partial-update path in updateConfig).
-	executor.ApplyConfig(currentConfig, true)
+	currentConfig = profile.Config
+	geoInUse = profile.Geo
+	publishProxyGroupOrder(profile.GroupOrder, profile.GroupExpected)
 	startGeoUpdater()
 	dnsquery.Install(dnsQueries)
-	patchSelectGroup(params.SelectedMap)
-
-	switch {
-	case rerr != nil:
-		return rerr
-	case uerr != nil:
-		return uerr
-	default:
-		return perr
-	}
+	return nil
 }
 
-// Keep last good order on nil/empty: UI falls back to alphabetical otherwise.
-func captureProxyGroupOrder(raw *config.RawConfig) {
-	if raw == nil {
-		return
-	}
-	order := make([]string, 0, len(raw.ProxyGroup))
-	expected := map[string]string{}
-	for _, g := range raw.ProxyGroup {
-		if name, ok := g["name"].(string); ok && name != "" {
-			order = append(order, name)
-			if status, ok := g["expected-status"]; ok {
-				expected[name] = fmt.Sprint(status)
-			}
-		}
-	}
+// Keep last good order on empty: UI falls back to alphabetical otherwise.
+func publishProxyGroupOrder(order []string, expected map[string]string) {
 	if len(order) == 0 {
 		return
 	}

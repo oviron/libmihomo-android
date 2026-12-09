@@ -187,9 +187,12 @@ func handleAction(action *Action, result ActionResult) {
 		if !ok {
 			return
 		}
-		handleGetCountryCode(ip, func(value string) {
-			result.success(value)
-		})
+		code, err := handleGetCountryCode(ip)
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(code)
 		return
 	case crashMethod:
 		result.success(true)

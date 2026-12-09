@@ -3,13 +3,12 @@
 package main
 
 import (
-	"net"
-
 	"github.com/metacubex/mihomo/adapter/provider"
-	"github.com/metacubex/mihomo/component/mmdb"
-	"github.com/metacubex/mihomo/component/updater"
 	cp "github.com/metacubex/mihomo/constant/provider"
+	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
+
+	"github.com/oviron/libmihomo-android/geodb"
 )
 
 // These handlers run inside the per-action goroutine spawned by invokeAction
@@ -35,32 +34,27 @@ func handleSideLoadExternalProvider(providerName string, data []byte, fn func(va
 	fn("")
 }
 
+// handleUpdateGeoData replaces one database through geodb, which validates
+// the download and never opens a missing or damaged file through mihomo.
 func handleUpdateGeoData(geoType string, fn func(value string)) {
-	var err error
-	switch geoType {
-	case "MMDB":
-		err = updater.UpdateMMDB()
-	case "ASN":
-		err = updater.UpdateASN()
-	case "GEOIP":
-		err = updater.UpdateGeoIp()
-	case "GEOSITE":
-		err = updater.UpdateGeoSite()
-	}
-	if err != nil {
+	runLock.Lock()
+	use := geoInUse
+	runLock.Unlock()
+	if _, err := geodb.Update(geodb.Kind(geoType), use); err != nil {
+		log.Warnln("[GEO] update %s failed: %v", geoType, err)
 		fn(err.Error())
 		return
 	}
 	fn("")
 }
 
-// handleGetCountryCode does a read-only MMDB lookup; mihomo's mmdb package
-// uses atomic.Pointer for hot-swap, so we don't need runLock.
-func handleGetCountryCode(ip string, fn func(value string)) {
-	codes := mmdb.IPInstance().LookupCode(net.ParseIP(ip))
-	if len(codes) == 0 {
-		fn("")
-		return
+// handleGetCountryCode looks the IP up through geodb's own MMDB reader,
+// never mihomo's global one: a missing or damaged MMDB is an error for the
+// caller, not an exit of the process.
+func handleGetCountryCode(ip string) (string, error) {
+	code, err := geodb.CountryCode(ip)
+	if err != nil {
+		log.Warnln("[GEO] country code lookup failed: %v", err)
 	}
-	fn(codes[0])
+	return code, err
 }

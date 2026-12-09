@@ -5,14 +5,18 @@
 #include "libclash.h"
 #include "bridge.h"
 
+// Returns null once the TUN runs, otherwise the reason it does not.
 extern "C"
-JNIEXPORT void JNICALL
+JNIEXPORT jstring JNICALL
 Java_io_github_oviron_libmihomo_Clash_nativeStartTUN(JNIEnv *env, jclass clazz, jint fd,
                                                      jobject cb, jstring device, jstring stack,
                                                      jstring address, jstring dns, jint mtu) {
     const auto interface = new_global(cb);
-    startTUN(interface, fd, get_string(device), get_string(stack), get_string(address),
-             get_string(dns), mtu);
+    auto error = startTUN(interface, fd, get_string(device), get_string(stack),
+                          get_string(address), get_string(dns), mtu);
+    const jstring result = error[0] == '\0' ? nullptr : new_string(error);
+    release_string(&error);
+    return result;
 }
 
 extern "C"
@@ -91,6 +95,13 @@ extern "C"
 JNIEXPORT jint JNICALL
 Java_io_github_oviron_libmihomo_Clash_nativeBridgeABI(JNIEnv *env, jclass clazz) {
     return bridgeABI();
+}
+
+// The ABI this JNI layer was built for, checked apart from libclash.so's.
+extern "C"
+JNIEXPORT jint JNICALL
+Java_io_github_oviron_libmihomo_Clash_nativeJniABI(JNIEnv *env, jclass clazz) {
+    return LIBCLASH_EXPECTED_BRIDGE_ABI;
 }
 
 

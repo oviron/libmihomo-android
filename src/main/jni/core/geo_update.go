@@ -3,14 +3,15 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"time"
 
-	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/updater"
-	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
+
+	"github.com/oviron/libmihomo-android/geodb"
 )
 
 var geoUpdaterOnce sync.Once
@@ -27,8 +28,8 @@ func startGeoUpdater() {
 func geoUpdateLoop() {
 	log.Infoln("[GEO] auto-update started")
 	for {
-		if paths, due := geoUpdateDue(); due {
-			if err := updater.UpdateGeoDatabases(); err != nil {
+		if use, paths, due := geoUpdateDue(); due {
+			if err := updateGeoUse(use); err != nil {
 				log.Warnln("[GEO] auto-update failed: %v", err)
 			} else {
 				markGeoChecked(paths)
@@ -40,18 +41,19 @@ func geoUpdateLoop() {
 
 // geoUpdateDue reads the settings under runLock, which a config apply writes
 // them under, and is due once the oldest database in use is a full interval old.
-func geoUpdateDue() ([]string, bool) {
+func geoUpdateDue() (geodb.Use, []string, bool) {
 	runLock.Lock()
 	auto := updater.GeoAutoUpdate()
 	interval := time.Duration(updater.GeoUpdateInterval()) * time.Hour
-	paths := geoPathsInUse()
+	use := geoInUse
 	runLock.Unlock()
 	if !auto || interval <= 0 {
-		return nil, false
+		return use, nil, false
 	}
 	var oldest time.Time
 	var onDisk []string
-	for _, path := range paths {
+	for _, kind := range use.Kinds() {
+		path, _ := geodb.Path(kind)
 		if info, err := os.Stat(path); err == nil {
 			onDisk = append(onDisk, path)
 			if oldest.IsZero() || info.ModTime().Before(oldest) {
@@ -60,26 +62,20 @@ func geoUpdateDue() ([]string, bool) {
 		}
 	}
 	// Like mihomo: no database on disk yet, nothing to refresh.
-	return onDisk, len(onDisk) > 0 && time.Since(oldest) >= interval
+	return use, onDisk, len(onDisk) > 0 && time.Since(oldest) >= interval
 }
 
-// geoPathsInUse are the databases UpdateGeoDatabases checks.
-func geoPathsInUse() []string {
-	var paths []string
-	if geodata.GeoIpEnable() {
-		if geodata.GeodataMode() {
-			paths = append(paths, C.Path.GeoIP())
-		} else {
-			paths = append(paths, C.Path.MMDB())
+// updateGeoUse updates each database the accepted config reads, in turn.
+// The set comes from that config, not from mihomo's geodata.*Enable flags,
+// which a refused config also turns on and nothing turns off.
+func updateGeoUse(use geodb.Use) error {
+	var errs []error
+	for _, kind := range use.Kinds() {
+		if _, err := geodb.Update(kind, use); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	if geodata.ASNEnable() {
-		paths = append(paths, C.Path.ASN())
-	}
-	if geodata.GeoSiteEnable() {
-		paths = append(paths, C.Path.GeoSite())
-	}
-	return paths
+	return errors.Join(errs...)
 }
 
 // markGeoChecked restarts the interval: an unchanged database is not

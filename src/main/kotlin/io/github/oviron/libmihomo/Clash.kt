@@ -4,7 +4,7 @@ import java.io.File
 
 /** Native bridge to embedded mihomo; see README for lifecycle + threading. */
 object Clash {
-    const val EXPECTED_BRIDGE_ABI: Int = 3
+    const val EXPECTED_BRIDGE_ABI: Int = 4
 
     @Volatile
     private var initFailure: Throwable? = null
@@ -18,12 +18,16 @@ object Clash {
         initFailure = try {
             System.load(resolveLib(nativeLibDir, "libclash.so"))
             System.load(resolveLib(nativeLibDir, "libmihomo-jni.so"))
+            // Each library is checked: a core loaded from another directory
+            // brings both, and either may be of another ABI. A JNI layer
+            // older than ABI 4 has no nativeJniABI and fails here too.
+            val jniAbi = nativeJniABI()
+            check(jniAbi == EXPECTED_BRIDGE_ABI) {
+                "libmihomo-jni ABI mismatch: facade expects $EXPECTED_BRIDGE_ABI, .so reports $jniAbi"
+            }
             val abi = nativeBridgeABI()
-            if (abi != EXPECTED_BRIDGE_ABI) {
-                throw IllegalStateException(
-                    "libclash bridge ABI mismatch: facade expects " +
-                            "$EXPECTED_BRIDGE_ABI, .so reports $abi"
-                )
+            check(abi == EXPECTED_BRIDGE_ABI) {
+                "libclash bridge ABI mismatch: facade expects $EXPECTED_BRIDGE_ABI, .so reports $abi"
             }
             loaded = true
             null
@@ -74,7 +78,12 @@ object Clash {
         onResult: (String?) -> Unit,
     ) = quickSetup(initParams, setupParams, lambdaInvoke(onResult))
 
-    /** Takes ownership of [fd]: pass `ParcelFileDescriptor.detachFd()`, as [stopTun] closes it. */
+    /**
+     * Starts the TUN on [fd] and returns null once it runs, otherwise why it
+     * does not (no config applied yet, an invalid address, the stack failing).
+     * Takes ownership of [fd]: pass `ParcelFileDescriptor.detachFd()`; it is
+     * closed on failure here and by [stopTun] otherwise.
+     */
     fun startTUN(
         fd: Int,
         cb: TunInterface,
@@ -83,9 +92,9 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    ) {
+    ): String? {
         assertReady()
-        nativeStartTUN(fd, cb, device, stack, address, dns, mtu)
+        return nativeStartTUN(fd, cb, device, stack, address, dns, mtu)
     }
 
     // 8 params mirror the native ABI plus the cb split into protect/resolverProcess.
@@ -99,7 +108,7 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    ) = startTUN(fd, lambdaTun(protect, resolverProcess), device, stack, address, dns, mtu)
+    ): String? = startTUN(fd, lambdaTun(protect, resolverProcess), device, stack, address, dns, mtu)
 
     fun stopTun() {
         assertReady()
@@ -158,6 +167,9 @@ object Clash {
     private external fun nativeBridgeABI(): Int
 
     @JvmStatic
+    private external fun nativeJniABI(): Int
+
+    @JvmStatic
     private external fun nativeInvokeAction(data: String, cb: InvokeInterface)
 
     @JvmStatic
@@ -176,7 +188,7 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    )
+    ): String?
 
     @JvmStatic
     private external fun nativeStopTun()
