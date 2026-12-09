@@ -8,6 +8,8 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.17] — 2026-12-09
+
 **`bridgeABI` 4.** `startTUN` now returns its error, so the JNI signature
 changed. The facade checks the JNI layer (`libmihomo-jni.so`, new
 `nativeJniABI`) and `libclash.so` (`bridgeABI`) separately against
@@ -151,6 +153,9 @@ applied as upstream does.
 - `go test -race ./configload/` reports races inside mihomo
   (`log.SetLevel`, `DefaultRawConfig` against `ApplyConfig`); CI runs it
   without `-race`.
+
+Bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo) (`v1.19.34`)
+unchanged; `bridgeABI` `4`.
 
 ## [0.3.16] — 2026-12-07
 
