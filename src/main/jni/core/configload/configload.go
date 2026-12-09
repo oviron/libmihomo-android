@@ -4,13 +4,11 @@
 package configload
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
-	"github.com/metacubex/mihomo/common/yaml"
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
@@ -27,26 +25,19 @@ type Profile struct {
 	Geo           geodb.Use
 }
 
-// ErrEmptyProfile refuses a profile with nothing to route by: no proxies,
-// providers or rules and no mode of its own. Applied, it routes everything
-// DIRECT without saying so. A profile that names its mode (direct, say)
-// means it.
-var ErrEmptyProfile = errors.New("the profile has no proxies, providers, rules or mode")
-
-// Apply loads the profile at path, selects selected in its groups and only
-// then hands it to mihomo. On any error nothing that runs has changed.
-// Callers serialize Apply with every other change of the running config.
+// Apply loads the profile at path and only then hands it to mihomo. On any
+// error nothing that runs has changed. Callers serialize Apply with every
+// other change of the running config.
 //
-// Providers are initialized by mihomo after the config is published, as
-// upstream does: one that fails to load is logged and stays empty.
+// Providers are initialized by mihomo while it applies the config, as
+// upstream does: one that fails to load is logged and stays empty. The
+// caller's group selections are set after that, as before: a provider
+// downloads through its group's default or cached selection.
 func Apply(path string, selected map[string]string) (*Profile, error) {
 	profile, err := Load(path)
 	if err != nil {
 		return nil, err
 	}
-	// Selections are set on the groups before they route anything, and
-	// again after mihomo restores its cached ones, so the caller's win.
-	SelectInGroups(profile.Config.Proxies, selected)
 	executor.ApplyConfig(profile.Config, true)
 	SelectInGroups(profile.Config.Proxies, selected)
 	return profile, nil
@@ -55,16 +46,9 @@ func Apply(path string, selected map[string]string) (*Profile, error) {
 // Load reads and parses the profile at path. It returns either a complete
 // profile or an error, never a fallback.
 func Load(path string) (*Profile, error) {
-	buf, err := os.ReadFile(path) // #nosec G304 -- path supplied by consumer, runs in app sandbox
+	raw, err := ReadRaw(path)
 	if err != nil {
 		return nil, err
-	}
-	raw, err := config.UnmarshalRawConfig(buf)
-	if err != nil {
-		return nil, err
-	}
-	if isEmpty(raw, buf) {
-		return nil, ErrEmptyProfile
 	}
 	// Snapshot the YAML group order before ParseRawConfig: it sorts
 	// raw.ProxyGroup in place.
@@ -81,36 +65,18 @@ func Load(path string) (*Profile, error) {
 	return &Profile{Config: cfg, GroupOrder: order, GroupExpected: expected, Geo: geo}, nil
 }
 
-func isEmpty(raw *config.RawConfig, buf []byte) bool {
-	if len(raw.Proxy) > 0 || len(raw.ProxyProvider) > 0 || len(raw.Rule) > 0 || len(raw.RuleProvider) > 0 {
-		return false
-	}
-	var keys struct {
-		Mode *string `yaml:"mode"`
-	}
-	// An age-encrypted profile does not decode here; with nothing else in
-	// it, it counts as naming no mode.
-	if err := yaml.Unmarshal(buf, &keys); err != nil {
-		return true
-	}
-	return keys.Mode == nil
-}
-
 // ensureGeo downloads and validates, before parsing, the country database
-// of the candidate's geodata mode when the candidate switches the mode.
-// ParseRawConfig applies the candidate's geodata mode to the running
-// tunnel for its whole duration (temporaryUpdateGeneral), and live GEOIP
-// rules read the database of the current mode at every match: switched to
-// MMDB with no valid MMDB on disk, a match ends the process
-// (mmdb.IPInstance calls log.Fatalln). The database is needed when the
-// candidate's own rules read it, or when it is the MMDB (live rules may).
-// A failure refuses the profile before anything changed. With the mode
-// unchanged, the parse checks its databases itself, as upstream.
+// of the candidate's geodata mode when the candidate switches the mode and
+// looks countries up. ParseRawConfig applies the candidate's geodata mode
+// to the running tunnel for its whole duration (temporaryUpdateGeneral),
+// and live GEOIP rules read the database of the current mode at every
+// match; the parse would only download it later, for the candidate's own
+// GEOIP rules, and a live match in MMDB mode before that ends the process
+// (mmdb.IPInstance calls log.Fatalln). A failure refuses the profile
+// before anything changed. A candidate that switches the mode without
+// country lookups is parsed as upstream (and as 0.3.16) does.
 func ensureGeo(raw *config.RawConfig, geo geodb.Use) error {
-	if raw.GeodataMode == executor.GetGeneral().GeodataMode {
-		return nil
-	}
-	if !geo.Countries && raw.GeodataMode {
+	if !geo.Countries || raw.GeodataMode == executor.GetGeneral().GeodataMode {
 		return nil
 	}
 	kind, url := geodb.MMDB, raw.GeoXUrl.Mmdb

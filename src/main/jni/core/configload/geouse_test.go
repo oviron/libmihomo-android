@@ -49,3 +49,29 @@ dns:
 		t.Fatalf("a config without geo databases uses %+v", u)
 	}
 }
+
+// Text inside another rule's payload is not a rule.
+func TestGeoUseReadsRuleTypesOnly(t *testing.T) {
+	raw, err := ReadRaw(writeProfile(t, t.TempDir(), `
+rules:
+  - DOMAIN-REGEX,^(foo|bar(GEOIP,NO-SUCH-LIST))$,REJECT
+  - PROCESS-NAME-REGEX,(GEOSITE,x),DIRECT
+  - DOMAIN,geoip.example.invalid,DIRECT
+  - OR,((DOMAIN,a.example.invalid),(NOT,((GEOSITE,nested)))),DIRECT
+  - SUB-RULE,(IP-ASN,13335),s
+  - MATCH,DIRECT
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	use := geoUse(raw)
+	if use.Countries || len(use.GeoIPCodes) > 0 {
+		t.Fatalf("a regex payload was read as GEOIP: %+v", use)
+	}
+	if !slices.Equal(use.Sites, []string{"nested"}) {
+		t.Fatalf("sites = %v, want [nested]", use.Sites)
+	}
+	if !use.ASN {
+		t.Fatal("IP-ASN inside SUB-RULE was missed")
+	}
+}

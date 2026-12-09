@@ -1,22 +1,23 @@
 package configload
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/metacubex/mihomo/config"
+	C "github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/rules/common"
+	"github.com/metacubex/mihomo/rules/logic"
 
 	"github.com/oviron/libmihomo-android/geodb"
 )
 
-// geoRule finds geo matchers in a rule line, also inside logic rules
-// such as AND,((GEOIP,CN),(NETWORK,UDP)),DIRECT.
-var geoRule = regexp.MustCompile(`(?i)(?:^|[,(])\s*(SRC-GEOIP|GEOIP|GEOSITE|SRC-IP-ASN|IP-ASN)\s*,\s*([^,()]+)`)
-
 // geoUse reads which geo databases and lists the raw config uses, the way
-// mihomo's parser reaches geodata.Init*: rules and sub-rules, and the DNS
-// fallback filter, nameserver policy and fake-ip filter.
+// mihomo's parser reaches geodata.Init*: the rule types of rules and
+// sub-rules (logic rules included), and the DNS fallback filter,
+// nameserver policy and fake-ip filter. Rule lines are split by mihomo's
+// own parsers, so text inside another rule's payload (a DOMAIN-REGEX
+// mentioning GEOIP, say) is not taken for a rule.
 func geoUse(raw *config.RawConfig) geodb.Use {
 	var use geodb.Use
 	addSite := func(code string) {
@@ -40,16 +41,17 @@ func geoUse(raw *config.RawConfig) geodb.Use {
 		}
 	}
 	scan := func(line string) {
-		for _, m := range geoRule.FindAllStringSubmatch(line, -1) {
-			switch strings.ToUpper(m[1]) {
+		tp, payload, target, _ := common.ParseRulePayload(line, true)
+		walkRule(tp, payload, target, func(tp, payload string) {
+			switch tp {
 			case "GEOSITE":
-				addSite(m[2])
+				addSite(payload)
 			case "GEOIP", "SRC-GEOIP":
-				addCountry(m[2])
-			default:
+				addCountry(payload)
+			case "IP-ASN", "SRC-IP-ASN":
 				use.ASN = true
 			}
-		}
+		})
 	}
 	for _, line := range raw.Rule {
 		scan(line)
@@ -87,5 +89,26 @@ func addGeositeKeys(key string, add func(string)) {
 	}
 	for _, code := range strings.Split(key[8:], ",") {
 		add(code)
+	}
+}
+
+// walkRule visits a rule and, for AND, OR, NOT and SUB-RULE, every rule
+// inside it, with the types mihomo's logic parser finds. The callback
+// returns a placeholder rule: nothing is built or loaded.
+func walkRule(tp, payload, target string, visit func(tp, payload string)) {
+	visit(tp, payload)
+	parse := func(tp, payload, target string, _ []string, _ map[string][]C.Rule) (C.Rule, error) {
+		walkRule(tp, payload, target, visit)
+		return common.NewDomain("rule.invalid", target), nil
+	}
+	switch tp {
+	case "AND":
+		_, _ = logic.NewAND(payload, target, parse)
+	case "OR":
+		_, _ = logic.NewOR(payload, target, parse)
+	case "NOT":
+		_, _ = logic.NewNOT(payload, target, parse)
+	case "SUB-RULE":
+		_, _ = logic.NewSubRule(payload, target, nil, parse)
 	}
 }

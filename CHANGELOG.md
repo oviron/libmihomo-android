@@ -23,9 +23,6 @@ app and the core together.
   error and leave the running config, its listeners, the proxy-group order and
   the geo databases kept up to date as they were; on a cold start nothing is
   applied.
-- A profile with no proxies, providers or rules and no `mode` of its own is
-  refused. A profile that names its mode, or brings only rule providers, is
-  applied.
 - A candidate's tunnel mode no longer reaches the running tunnel while the
   candidate parses. mihomo applies a candidate's general settings for the
   whole parse, which can last minutes while a geo database downloads, and a
@@ -33,12 +30,13 @@ app and the core together.
   settings parsing only copies are now parsed with the live values: mode,
   interface, routing mark, keep-alive, TCP concurrency, process lookup,
   unified delay, TFO and MPTCP.
-- A candidate that switches `geodata-mode` gets the country database of its
-  mode downloaded and validated before the parse, or is refused. That
-  happens when its own GEOIP rules need the database, and always for the
-  MMDB, because live GEOIP rules read it during the parse. Without this, a
-  live GEOIP match during the parse could open a missing MMDB, which ends the
-  process.
+- A candidate that switches `geodata-mode` and looks countries up gets the
+  country database of its mode downloaded and validated before the parse, or
+  is refused. Without this, mihomo switches the live tunnel to the new mode
+  for the whole parse and downloads the database only later in it. A live
+  GEOIP match in MMDB mode before that ends the process. Which rules use geo
+  databases is read with mihomo's own rule parsers, so text inside another
+  rule's payload is not mistaken for one.
 - `startTUN` refuses to start while no config is applied, or without a file
   descriptor (a core without a TUN is the `startListener` action). It
   returns why it did not start: the facade's `startTUN` returns `String?`,
@@ -73,6 +71,10 @@ app and the core together.
 - `scripts/validate-jni-keep.sh` also pairs every Kotlin `external fun` with
   its JNI function.
 
+Group selections are still set after mihomo applies the config and
+initializes its providers, as in 0.3.16. A profile with nothing in it is
+applied as upstream does.
+
 ### Known limitations (upstream mihomo)
 - Providers are initialized as upstream does, after the config is published
   (`hub/executor/executor.go`, `loadProvider`). A provider that fails to
@@ -90,9 +92,12 @@ app and the core together.
   does not use such a file until it is complete.
 - During a parse, the candidate's geodata mode, loader, site matcher, geo
   URLs, user agent, ETag switch and `ipv6` apply to the running tunnel, as
-  upstream (`temporaryUpdateGeneral`). The candidate-mode database is ensured
-  first. A live GEOIP code missing from that database does not match, and DNS
-  may answer AAAA while a candidate that turns `ipv6` on is parsed.
+  upstream (`temporaryUpdateGeneral`). For a candidate with country lookups
+  the candidate-mode database is ensured first. A candidate without them
+  that switches from `.dat` to MMDB mode is parsed as in 0.3.16: a live GEOIP
+  match during that parse can still open a missing MMDB. A live GEOIP code
+  missing from the candidate-mode database does not match, and DNS may answer
+  AAAA while a candidate that turns `ipv6` on is parsed.
 - `go test -race ./configload/` reports races inside mihomo
   (`log.SetLevel`, `DefaultRawConfig` against `ApplyConfig`); CI runs it
   without `-race`.
