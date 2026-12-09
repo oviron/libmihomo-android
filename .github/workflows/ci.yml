@@ -137,9 +137,12 @@ jobs:
           CC: ${{ env.ANDROID_NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang
 
       # These packages have no build tags, so they test on the host.
+      # configload applies configs through mihomo's executor, which races
+      # inside mihomo itself (log.SetLevel against its health checks,
+      # DefaultRawConfig against ApplyConfig), so it runs without -race.
       - name: go test (host-testable packages)
         working-directory: src/main/jni/core
-        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./configload/ ./geodb/
+        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ && go test ./configload/
 
       - name: go test (tools/sign-aar)
         working-directory: tools/sign-aar

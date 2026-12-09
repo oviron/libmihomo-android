@@ -8,26 +8,64 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+**`bridgeABI` 4.** `startTUN` now returns its error, so the JNI signature
+changed: an app built for ABI 3 refuses this core at `Clash.load`
+(`EXPECTED_BRIDGE_ABI` mismatch), and this facade refuses an ABI-3 core.
+Update the app and the core together.
+
 ### Security
-- A config that fails to parse (including a rule whose geo database is
-  missing and cannot be downloaded) no longer replaces the running config with
-  mihomo's default one, which has no rules and sent a live tunnel's traffic
-  DIRECT. `setupConfig` and `quickSetup` now return the error and leave the
-  running config, its listeners and the proxy-group order untouched; on a cold
-  start nothing is applied. The parse lives in the host-testable
-  `configload` package.
-- `getCountryCode` and `updateGeoData` no longer end the process through
+- A config that fails no longer replaces the running one. Before, any parse
+  error (including a rule whose geo database is missing and cannot be
+  downloaded) applied mihomo's default config, which has no rules, and a live
+  tunnel sent everything DIRECT. `setupConfig` and `quickSetup` now return the
+  error and leave the running config, its listeners, the proxy-group order and
+  the geo databases kept up to date as they were; on a cold start nothing is
+  applied. A profile with no proxies, proxy providers or rules is refused.
+- A candidate config no longer reaches the running tunnel while it parses.
+  mihomo applies a candidate's general settings for the whole parse, which
+  can last minutes while a geo database downloads, so a candidate with
+  `mode: direct` routed the live tunnel DIRECT meanwhile. The settings only
+  an applied config needs (mode, interface, routing mark, keep-alive, TCP
+  concurrency, process lookup, unified delay, TFO, MPTCP) are now parsed with
+  the live values. `ipv6` still follows the candidate during the parse
+  (mihomo reads it again for DNS and tun).
+- Providers are prepared before the config is published. mihomo publishes
+  rules and proxies first and only logs a provider that fails to load, so a
+  RULE-SET without content matched nothing and a group of an empty provider
+  routed DIRECT. A provider with no file on disk is now fetched first, and a
+  failure refuses the config. Group selections are set before the config
+  routes anything.
+- `startTUN` refuses to start while no config is applied (mihomo's tunnel
+  with no rules routes DIRECT) and returns why it did not start: the facade's
+  `startTUN` returns `String?`, null once the TUN runs. On any failure the
+  passed `fd` is now closed; an invalid address used to leave it open.
+- `getCountryCode` and geo updates no longer end the process through
   mihomo's `log.Fatalln` when `GEOIP.metadb` or `ASN.mmdb` is missing or
-  damaged. `getCountryCode` answers with an error (`code` -1) instead, and an
-  update replaces a damaged file.
+  damaged. `getCountryCode` reads the MMDB through its own reader, published
+  atomically and never closed under a lookup, and answers with an error
+  (`code` -1) for a missing, foreign or malformed database.
 
 ### Changed
 - Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
-  go through the new `geodb` package: one update at a time, the download is
-  validated before it is used, and the file is replaced with one rename, so a
-  failed or invalid download never touches the database in place.
-  `updateGeoData` with an unknown `geo-type` is now an error instead of a
-  silent success.
+  go through the new `geodb` package. One lock covers every writer, including
+  the config parse, which may download a database itself. A download must be
+  a database of the right type that mihomo can decode, and a `.dat` must hold
+  every list the config names. The file is replaced with one rename. The
+  scheduled update covers the databases the accepted config reads, not
+  mihomo's sticky `geodata.*Enable` flags, which a refused config also sets.
+  `updateGeoData` with an unknown `geo-type` is now an error.
+
+### Known limitations (upstream mihomo)
+- mihomo's own MMDB/ASN reader, which GEOIP and IP-ASN rules use, is a
+  global behind a `sync.Once` that `ReloadIP`/`ReloadASN` reset
+  (`component/mmdb/mmdb.go`). A rule lookup racing an update can read it while
+  it is replaced. The update shortens that window by loading the new file at
+  once, and never closes the old mapping.
+- `constant/path.go` `MMDB()`/`ASN()` write a package global on every call;
+  this package serializes its own calls only.
+- An HTTP provider fetched through a proxy of its own config, and a cached
+  provider file that no longer parses, are still left to mihomo, which only
+  logs a failure.
 
 ## [0.3.16] — 2026-12-07
 

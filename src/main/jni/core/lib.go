@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strconv"
@@ -53,19 +54,28 @@ type TunHandler struct {
 	limit *semaphore.Weighted
 }
 
-func (th *TunHandler) start(fd int, device, stack, address, dns string, mtu int) {
+// errNoConfig refuses a tunnel with no config applied: mihomo's tunnel
+// with no rules sends everything DIRECT.
+var errNoConfig = errors.New("no config applied: set up a config before starting the TUN")
+
+func (th *TunHandler) start(fd int, device, stack, address, dns string, mtu int) error {
 	runLock.Lock()
 	defer runLock.Unlock()
 	_ = th.limit.Acquire(context.Background(), tunSemFullLock)
 	defer th.limit.Release(tunSemFullLock)
+	if currentConfig == nil {
+		_ = syscall.Close(fd)
+		th.clear()
+		return errNoConfig
+	}
 	th.initHook()
 	listener, err := t.Start(fd, device, stack, address, dns, mtu)
 	if err != nil {
-		log.Errorln("TUN start failed: %v", err)
 		th.clear()
-		return
+		return fmt.Errorf("TUN start failed: %w", err)
 	}
 	th.listener = listener
+	return nil
 }
 
 func (th *TunHandler) close() {
@@ -165,7 +175,11 @@ func handleStopTun() {
 	stopTunLocked()
 }
 
-func handleStartTun(callback unsafe.Pointer, fd int, device, stack, address, dns string, mtu int) {
+// handleStartTun replaces the running TUN, if any, with one on fd. The old
+// one is closed first: Android hands over a new interface and the two
+// cannot share the tunnel. A failure leaves no TUN, closes fd and returns
+// the reason.
+func handleStartTun(callback unsafe.Pointer, fd int, device, stack, address, dns string, mtu int) error {
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	stopTunLocked()
@@ -174,13 +188,17 @@ func handleStartTun(callback unsafe.Pointer, fd int, device, stack, address, dns
 		// us; release here so the global ref does not leak when the caller
 		// passes fd=0 (no TUN to start).
 		releaseObject(callback)
-		return
+		return nil
 	}
 	tunHandler = &TunHandler{
 		callback: callback,
 		limit:    semaphore.NewWeighted(tunSemCapacity),
 	}
-	tunHandler.start(fd, device, stack, address, dns, mtu)
+	if err := tunHandler.start(fd, device, stack, address, dns, mtu); err != nil {
+		log.Errorln("[TUN] %v", err)
+		return err
+	}
+	return nil
 }
 
 func handleUpdateDns(value string) {
@@ -227,16 +245,22 @@ func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
 // and metrics. `stack` is "system" | "gvisor" | "mixed" | "mips". `address` is a
 // comma-separated CIDR list (IPv4/IPv6). `dns` is a comma-separated host list
 // hijacked to port 53. `mtu` is the tun MTU (<=0 falls back to the default).
-// Returns asynchronously through callback.
+// The TUN is refused while no config is applied. Returns "" once the TUN
+// runs, otherwise why it does not; fd is then closed. The caller frees the
+// returned C string via free_string.
 //
 //export startTUN
-func startTUN(callback unsafe.Pointer, fd C.int, deviceChar, stackChar, addressChar, dnsChar *C.char, mtu C.int) {
-	handleStartTun(callback, int(fd), takeCString(deviceChar), takeCString(stackChar), takeCString(addressChar), takeCString(dnsChar), int(mtu))
+func startTUN(callback unsafe.Pointer, fd C.int, deviceChar, stackChar, addressChar, dnsChar *C.char, mtu C.int) *C.char {
+	err := handleStartTun(callback, int(fd), takeCString(deviceChar), takeCString(stackChar), takeCString(addressChar), takeCString(dnsChar), int(mtu))
+	if err != nil {
+		return C.CString(err.Error())
+	}
 	if !isRunning.Load() {
 		handleStartListener()
 	} else {
 		handleResetConnections()
 	}
+	return C.CString("")
 }
 
 //export quickSetup
@@ -329,5 +353,5 @@ func updateDns(s *C.char) {
 //
 //export bridgeABI
 func bridgeABI() C.int {
-	return 3
+	return 4
 }

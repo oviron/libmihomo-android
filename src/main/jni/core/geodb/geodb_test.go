@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/metacubex/mihomo/component/geodata"
@@ -18,7 +20,16 @@ func useHome(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	C.SetHomeDir(dir)
+	reloadCountry()
+	t.Cleanup(reloadCountry)
 	return dir
+}
+
+func write(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Each of these used to reach mmdb.IPInstance, whose log.Fatalln ends the
@@ -32,11 +43,24 @@ func TestCountryCodeWithoutUsableMMDB(t *testing.T) {
 	})
 	t.Run("corrupt", func(t *testing.T) {
 		useHome(t)
-		if err := os.WriteFile(C.Path.MMDB(), []byte("not a maxmind database"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		write(t, C.Path.MMDB(), []byte("not a maxmind database"))
 		if _, err := CountryCode("192.0.2.1"); err == nil {
 			t.Fatal("lookup in a corrupt MMDB succeeded")
+		}
+	})
+	t.Run("an ASN database in its place", func(t *testing.T) {
+		useHome(t)
+		write(t, C.Path.MMDB(), testMMDB("GeoLite2-ASN", encString("x"), encString("y")))
+		if _, err := CountryCode("8.8.8.8"); err == nil {
+			t.Fatal("lookup in an ASN database succeeded")
+		}
+	})
+	t.Run("malformed record", func(t *testing.T) {
+		useHome(t)
+		// Meta-geoip0 codes must be strings; mihomo's own reader panics here.
+		write(t, C.Path.MMDB(), testMMDB("Meta-geoip0", []byte{0<<5 | 1, 4, 0xA1, 7}, encString("cn")))
+		if _, err := CountryCode("8.8.8.8"); err == nil {
+			t.Fatal("a malformed record was read as a code")
 		}
 	})
 	t.Run("invalid ip", func(t *testing.T) {
@@ -45,65 +69,113 @@ func TestCountryCodeWithoutUsableMMDB(t *testing.T) {
 			t.Fatal("lookup of an invalid IP succeeded")
 		}
 	})
+	t.Run("valid", func(t *testing.T) {
+		useHome(t)
+		write(t, C.Path.MMDB(), singDB("us"))
+		if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
+			t.Fatalf("CountryCode = %q, %v; want us", code, err)
+		}
+	})
 }
 
-func TestValidateRejectsGarbage(t *testing.T) {
+func TestValidate(t *testing.T) {
 	for _, kind := range []Kind{MMDB, ASN, GeoIP, GeoSite} {
-		if err := Validate(kind, nil); err == nil {
+		if err := Validate(kind, nil, Use{}); err == nil {
 			t.Errorf("%s: empty file accepted", kind)
 		}
-		if err := Validate(kind, []byte("\x00\x01garbage")); err == nil {
+		if err := Validate(kind, []byte("\x00\x01garbage"), Use{}); err == nil {
 			t.Errorf("%s: garbage accepted", kind)
 		}
 	}
-	if err := Validate("NOPE", []byte("x")); err == nil {
+	if err := Validate("NOPE", []byte("x"), Use{}); err == nil {
 		t.Error("unknown kind accepted")
+	}
+	asn := testMMDB("GeoLite2-ASN", encMap(map[string][]byte{
+		"autonomous_system_number":       encUint(6, 15169),
+		"autonomous_system_organization": encString("Example"),
+	}), encString("not a record"))
+	cases := []struct {
+		name string
+		kind Kind
+		data []byte
+		ok   bool
+	}{
+		{"country MMDB", MMDB, singDB("us"), true},
+		{"ASN database as the country MMDB", MMDB, asn, false},
+		{"country database as ASN", ASN, singDB("us"), false},
+		{"ASN database", ASN, asn, true},
+		{"ASN database with foreign records", ASN, testMMDB("GeoLite2-ASN", encString("x"), encString("y")), false},
+	}
+	for _, c := range cases {
+		if err := Validate(c.kind, c.data, Use{}); (err == nil) != c.ok {
+			t.Errorf("%s: Validate = %v, want ok=%v", c.name, err, c.ok)
+		}
 	}
 }
 
-func geosite(t *testing.T, domain string) []byte {
+func geosite(t *testing.T, lists ...string) []byte {
 	t.Helper()
-	data, err := proto.Marshal(&router.GeoSiteList{Entry: []*router.GeoSite{{
-		CountryCode: "CN",
-		Domain:      []*router.Domain{{Type: router.Domain_Full, Value: domain}},
-	}}})
+	var entries []*router.GeoSite
+	for _, l := range lists {
+		entries = append(entries, &router.GeoSite{
+			CountryCode: l,
+			Domain:      []*router.Domain{{Type: router.Domain_Full, Value: l + ".example"}},
+		})
+	}
+	data, err := proto.Marshal(&router.GeoSiteList{Entry: entries})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return data
 }
 
-func serve(t *testing.T, status int, body []byte) {
+func TestValidateGeoSiteNeedsTheListsInUse(t *testing.T) {
+	use := Use{Sites: []string{"google", "category-ads-all"}}
+	if err := Validate(GeoSite, geosite(t, "CN"), use); err == nil {
+		t.Fatal("a GeoSite with only cn was accepted for a config using google")
+	}
+	if err := Validate(GeoSite, geosite(t, "cn", "GOOGLE", "category-ads-all"), use); err != nil {
+		t.Fatalf("a complete GeoSite was refused: %v", err)
+	}
+}
+
+// serve answers every request with the body body() returns at that moment.
+func serve(t *testing.T, status int, body func() []byte) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
-		_, _ = w.Write(body)
+		_, _ = w.Write(body())
 	}))
 	t.Cleanup(srv.Close)
-	old := geodata.GeoSiteUrl()
-	geodata.SetGeoSiteUrl(srv.URL + "/geosite.dat")
-	t.Cleanup(func() { geodata.SetGeoSiteUrl(old) })
+	return srv.URL
+}
+
+func setURL(t *testing.T, get func() string, set func(string), url string) {
+	t.Helper()
+	old := get()
+	set(url)
+	t.Cleanup(func() { set(old) })
 }
 
 func TestUpdateReplacesOnlyWithAValidDownload(t *testing.T) {
 	useHome(t)
 	path := C.Path.GeoSite()
-	current := geosite(t, "old.example")
-	if err := os.WriteFile(path, current, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	use := Use{Sites: []string{"google"}}
+	current := geosite(t, "cn", "google")
+	write(t, path, current)
 
 	for name, srv := range map[string]struct {
 		status int
 		body   []byte
 	}{
-		"garbage": {http.StatusOK, []byte("<html>captive portal</html>")},
-		"empty":   {http.StatusOK, nil},
-		"404":     {http.StatusNotFound, []byte("not found")},
+		"garbage":           {http.StatusOK, []byte("<html>captive portal</html>")},
+		"empty":             {http.StatusOK, nil},
+		"404":               {http.StatusNotFound, []byte("not found")},
+		"lacks a used list": {http.StatusOK, geosite(t, "cn")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			serve(t, srv.status, srv.body)
-			if changed, err := Update(GeoSite); err == nil || changed {
+			setURL(t, geodata.GeoSiteUrl, geodata.SetGeoSiteUrl, serve(t, srv.status, func() []byte { return srv.body })+"/geosite.dat")
+			if changed, err := Update(GeoSite, use); err == nil || changed {
 				t.Fatalf("Update = %v, %v; want an error", changed, err)
 			}
 			if got, _ := os.ReadFile(path); !bytes.Equal(got, current) {
@@ -112,16 +184,16 @@ func TestUpdateReplacesOnlyWithAValidDownload(t *testing.T) {
 		})
 	}
 
-	next := geosite(t, "new.example")
-	serve(t, http.StatusOK, next)
-	changed, err := Update(GeoSite)
+	next := geosite(t, "cn", "google", "new")
+	setURL(t, geodata.GeoSiteUrl, geodata.SetGeoSiteUrl, serve(t, http.StatusOK, func() []byte { return next })+"/geosite.dat")
+	changed, err := Update(GeoSite, use)
 	if err != nil || !changed {
 		t.Fatalf("Update = %v, %v; want a replacement", changed, err)
 	}
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, next) {
 		t.Fatal("the database was not replaced")
 	}
-	if changed, err := Update(GeoSite); err != nil || changed {
+	if changed, err := Update(GeoSite, use); err != nil || changed {
 		t.Fatalf("second Update = %v, %v; want unchanged", changed, err)
 	}
 	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".*.tmp"))
@@ -130,27 +202,82 @@ func TestUpdateReplacesOnlyWithAValidDownload(t *testing.T) {
 	}
 }
 
-// A damaged MMDB in place must be replaceable: mihomo's own updater opens it
-// first and exits the process.
+// A damaged MMDB in place is replaced: mihomo's own updater opens it first
+// and exits the process.
 func TestUpdateReplacesADamagedMMDB(t *testing.T) {
 	useHome(t)
-	if err := os.WriteFile(C.Path.MMDB(), []byte("damaged"), 0o600); err != nil {
-		t.Fatal(err)
+	write(t, C.Path.MMDB(), []byte("damaged"))
+	setURL(t, geodata.MmdbUrl, geodata.SetMmdbUrl, serve(t, http.StatusOK, func() []byte { return singDB("us") })+"/country.mmdb")
+	if changed, err := Update(MMDB, Use{Countries: true}); err != nil || !changed {
+		t.Fatalf("Update = %v, %v; want the damaged file replaced", changed, err)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("still not a database"))
-	}))
-	defer srv.Close()
-	old := geodata.MmdbUrl()
-	geodata.SetMmdbUrl(srv.URL + "/country.mmdb")
-	defer geodata.SetMmdbUrl(old)
-	if _, err := Update(MMDB); err == nil {
-		t.Fatal("an invalid MMDB download was accepted")
+	if code, err := CountryCode("8.8.8.8"); err != nil || code != "us" {
+		t.Fatalf("CountryCode after update = %q, %v", code, err)
 	}
 }
 
+// Lookups running through an update see the old answer or the new one,
+// never an error or a crash, and the new one once the update returns.
+func TestCountryCodeDuringUpdate(t *testing.T) {
+	useHome(t)
+	write(t, C.Path.MMDB(), singDB("us"))
+	setURL(t, geodata.MmdbUrl, geodata.SetMmdbUrl, serve(t, http.StatusOK, func() []byte { return singDB("de") })+"/country.mmdb")
+
+	var stop atomic.Bool
+	var wg sync.WaitGroup
+	errs := make(chan string, 8)
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for !stop.Load() {
+				code, err := CountryCode("8.8.8.8")
+				if err != nil || (code != "us" && code != "de") {
+					select {
+					case errs <- code + " " + errString(err):
+					default:
+					}
+					return
+				}
+			}
+		}()
+	}
+	if changed, err := Update(MMDB, Use{Countries: true}); err != nil || !changed {
+		t.Fatalf("Update = %v, %v", changed, err)
+	}
+	if code, err := CountryCode("8.8.8.8"); err != nil || code != "de" {
+		t.Fatalf("CountryCode after update = %q, %v; want de", code, err)
+	}
+	stop.Store(true)
+	wg.Wait()
+	close(errs)
+	for e := range errs {
+		t.Fatalf("lookup during update: %s", e)
+	}
+}
+
+func errString(err error) string {
+	if err == nil {
+		return "<nil>"
+	}
+	return err.Error()
+}
+
 func TestUpdateUnknownKind(t *testing.T) {
-	if _, err := Update("NOPE"); err == nil {
+	if _, err := Update("NOPE", Use{}); err == nil {
 		t.Fatal("unknown kind accepted")
+	}
+}
+
+func TestUseKinds(t *testing.T) {
+	got := Use{Countries: true, ASN: true, Sites: []string{"x"}}.Kinds()
+	if len(got) != 3 || got[0] != MMDB || got[1] != ASN || got[2] != GeoSite {
+		t.Fatalf("Kinds = %v", got)
+	}
+	if got := (Use{Countries: true, GeodataMode: true}).Kinds(); len(got) != 1 || got[0] != GeoIP {
+		t.Fatalf("geodata mode Kinds = %v", got)
+	}
+	if got := (Use{}).Kinds(); len(got) != 0 {
+		t.Fatalf("empty Use Kinds = %v", got)
 	}
 }

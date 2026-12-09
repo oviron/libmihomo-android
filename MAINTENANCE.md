@@ -97,7 +97,10 @@ When mihomo cuts a new tag:
 2. If `go build` fails — mihomo broke our bridge. Read the compile error,
    patch `src/main/jni/core/lib.go` (most cases are renamed mihomo internals
    under `dialer`, `tunnel`, `listener/sing_tun`). Bump `bridgeABI` in
-   `lib.go` if the JNI surface itself changed.
+   `lib.go` and `EXPECTED_BRIDGE_ABI` in `Clash.kt` if the JNI surface
+   itself changed (a signature counts, not only a new or removed export).
+   An app then refuses a core of another ABI at `Clash.load`, so release
+   notes say which app version needs the core.
 
 3. Smoke-test the produced `.so`:
 

@@ -81,7 +81,7 @@ extern "C" {
 
 extern void invokeAction(void* callback, char* paramsChar);
 extern void quickSetup(void* callback, char* initParamsChar, char* setupParamsChar);
-extern void startTUN(void* callback, int fd, char* deviceChar, char* stackChar, char* addressChar, char* dnsChar, int mtu);
+extern char* startTUN(void* callback, int fd, char* deviceChar, char* stackChar, char* addressChar, char* dnsChar, int mtu);
 extern void stopTun(void);
 extern void setEventListener(void* listener);
 extern char* getTraffic(void);

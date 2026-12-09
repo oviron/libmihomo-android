@@ -4,7 +4,7 @@ import java.io.File
 
 /** Native bridge to embedded mihomo; see README for lifecycle + threading. */
 object Clash {
-    const val EXPECTED_BRIDGE_ABI: Int = 3
+    const val EXPECTED_BRIDGE_ABI: Int = 4
 
     @Volatile
     private var initFailure: Throwable? = null
@@ -74,7 +74,12 @@ object Clash {
         onResult: (String?) -> Unit,
     ) = quickSetup(initParams, setupParams, lambdaInvoke(onResult))
 
-    /** Takes ownership of [fd]: pass `ParcelFileDescriptor.detachFd()`, as [stopTun] closes it. */
+    /**
+     * Starts the TUN on [fd] and returns null once it runs, otherwise why it
+     * does not (no config applied yet, an invalid address, the stack failing).
+     * Takes ownership of [fd]: pass `ParcelFileDescriptor.detachFd()`; it is
+     * closed on failure here and by [stopTun] otherwise.
+     */
     fun startTUN(
         fd: Int,
         cb: TunInterface,
@@ -83,9 +88,9 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    ) {
+    ): String? {
         assertReady()
-        nativeStartTUN(fd, cb, device, stack, address, dns, mtu)
+        return nativeStartTUN(fd, cb, device, stack, address, dns, mtu)
     }
 
     // 8 params mirror the native ABI plus the cb split into protect/resolverProcess.
@@ -99,7 +104,7 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    ) = startTUN(fd, lambdaTun(protect, resolverProcess), device, stack, address, dns, mtu)
+    ): String? = startTUN(fd, lambdaTun(protect, resolverProcess), device, stack, address, dns, mtu)
 
     fun stopTun() {
         assertReady()
@@ -176,7 +181,7 @@ object Clash {
         address: String,
         dns: String,
         mtu: Int,
-    )
+    ): String?
 
     @JvmStatic
     private external fun nativeStopTun()
