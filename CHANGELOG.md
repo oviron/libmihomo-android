@@ -8,6 +8,27 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+### Security
+- A config that fails to parse (including a rule whose geo database is
+  missing and cannot be downloaded) no longer replaces the running config with
+  mihomo's default one, which has no rules and sent a live tunnel's traffic
+  DIRECT. `setupConfig` and `quickSetup` now return the error and leave the
+  running config, its listeners and the proxy-group order untouched; on a cold
+  start nothing is applied. The parse lives in the host-testable
+  `configload` package.
+- `getCountryCode` and `updateGeoData` no longer end the process through
+  mihomo's `log.Fatalln` when `GEOIP.metadb` or `ASN.mmdb` is missing or
+  damaged. `getCountryCode` answers with an error (`code` -1) instead, and an
+  update replaces a damaged file.
+
+### Changed
+- Geo database updates (`updateGeoData` and the scheduled `geo-auto-update`)
+  go through the new `geodb` package: one update at a time, the download is
+  validated before it is used, and the file is replaced with one rename, so a
+  failed or invalid download never touches the database in place.
+  `updateGeoData` with an unknown `geo-type` is now an error instead of a
+  silent success.
+
 ## [0.3.16] — 2026-12-07
 
 ### Security

@@ -139,7 +139,7 @@ jobs:
       # These packages have no build tags, so they test on the host.
       - name: go test (host-testable packages)
         working-directory: src/main/jni/core
-        run: go test -race ./dnsquery/ ./selection/ ./grouptest/
+        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./configload/ ./geodb/
 
       - name: go test (tools/sign-aar)
         working-directory: tools/sign-aar

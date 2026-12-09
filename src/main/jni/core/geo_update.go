@@ -3,14 +3,16 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"time"
 
 	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/updater"
-	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
+
+	"github.com/oviron/libmihomo-android/geodb"
 )
 
 var geoUpdaterOnce sync.Once
@@ -27,8 +29,8 @@ func startGeoUpdater() {
 func geoUpdateLoop() {
 	log.Infoln("[GEO] auto-update started")
 	for {
-		if paths, due := geoUpdateDue(); due {
-			if err := updater.UpdateGeoDatabases(); err != nil {
+		if kinds, paths, due := geoUpdateDue(); due {
+			if err := updateGeoKinds(kinds); err != nil {
 				log.Warnln("[GEO] auto-update failed: %v", err)
 			} else {
 				markGeoChecked(paths)
@@ -40,18 +42,19 @@ func geoUpdateLoop() {
 
 // geoUpdateDue reads the settings under runLock, which a config apply writes
 // them under, and is due once the oldest database in use is a full interval old.
-func geoUpdateDue() ([]string, bool) {
+func geoUpdateDue() ([]geodb.Kind, []string, bool) {
 	runLock.Lock()
 	auto := updater.GeoAutoUpdate()
 	interval := time.Duration(updater.GeoUpdateInterval()) * time.Hour
-	paths := geoPathsInUse()
+	kinds := geoKindsInUse()
 	runLock.Unlock()
 	if !auto || interval <= 0 {
-		return nil, false
+		return nil, nil, false
 	}
 	var oldest time.Time
 	var onDisk []string
-	for _, path := range paths {
+	for _, kind := range kinds {
+		path, _ := geodb.Path(kind)
 		if info, err := os.Stat(path); err == nil {
 			onDisk = append(onDisk, path)
 			if oldest.IsZero() || info.ModTime().Before(oldest) {
@@ -60,26 +63,39 @@ func geoUpdateDue() ([]string, bool) {
 		}
 	}
 	// Like mihomo: no database on disk yet, nothing to refresh.
-	return onDisk, len(onDisk) > 0 && time.Since(oldest) >= interval
+	return kinds, onDisk, len(onDisk) > 0 && time.Since(oldest) >= interval
 }
 
-// geoPathsInUse are the databases UpdateGeoDatabases checks.
-func geoPathsInUse() []string {
-	var paths []string
+// geoKindsInUse are the databases the running config reads, the set
+// mihomo's own UpdateGeoDatabases refreshes.
+func geoKindsInUse() []geodb.Kind {
+	var kinds []geodb.Kind
 	if geodata.GeoIpEnable() {
 		if geodata.GeodataMode() {
-			paths = append(paths, C.Path.GeoIP())
+			kinds = append(kinds, geodb.GeoIP)
 		} else {
-			paths = append(paths, C.Path.MMDB())
+			kinds = append(kinds, geodb.MMDB)
 		}
 	}
 	if geodata.ASNEnable() {
-		paths = append(paths, C.Path.ASN())
+		kinds = append(kinds, geodb.ASN)
 	}
 	if geodata.GeoSiteEnable() {
-		paths = append(paths, C.Path.GeoSite())
+		kinds = append(kinds, geodb.GeoSite)
 	}
-	return paths
+	return kinds
+}
+
+// updateGeoKinds updates each database in turn; geodb serializes them with
+// a manual update, so the two never replace one file at once.
+func updateGeoKinds(kinds []geodb.Kind) error {
+	var errs []error
+	for _, kind := range kinds {
+		if _, err := geodb.Update(kind); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // markGeoChecked restarts the interval: an unchanged database is not
