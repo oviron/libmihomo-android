@@ -8,6 +8,12 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+### Added
+- `validateFilter` action: whether a proxy-group or provider `filter` or
+  `exclude-filter` compiles the way the core compiles it (split by a
+  backtick, each part a regexp2 pattern). A front end can refuse a bad filter
+  before it reaches the core, which panics on one when it builds the group.
+
 ## [0.3.18] — 2026-12-10
 
 ### Changed

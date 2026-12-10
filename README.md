@@ -224,6 +224,7 @@ small:
 | :--- | :--- | :--- |
 | `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
 | `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of up to `N` connections from `M` (both 0..2³¹−1), most recently started first with ties in ID order, plus `connectionsTotal` and `offset`; without it, every connection as before. Each call pages a fresh snapshot. |
+| `validateFilter` | a proxy-group or provider `filter` / `exclude-filter` | `""` when the core compiles it, else why not. Split by a backtick and each part compiled with regexp2 as the core does; a config with a bad filter makes the core panic when it builds the group. |
 | `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
 
 A list reply (`getConnections`, `getDnsQueries`) or push event over 16 MiB

@@ -10,6 +10,7 @@ import (
 	"github.com/metacubex/mihomo/log"
 
 	"github.com/oviron/libmihomo-android/connpage"
+	"github.com/oviron/libmihomo-android/filtercheck"
 	"github.com/oviron/libmihomo-android/reply"
 )
 
@@ -132,6 +133,13 @@ func handleAction(action *Action, result ActionResult) {
 	case forceGcMethod:
 		handleForceGC()
 		result.success(true)
+		return
+	case validateFilterMethod:
+		filter, ok := parseStringData(action.Data, &result)
+		if !ok {
+			return
+		}
+		result.success(filtercheck.Check(filter))
 		return
 	case validateConfigMethod:
 		path, ok := parseStringData(action.Data, &result)
