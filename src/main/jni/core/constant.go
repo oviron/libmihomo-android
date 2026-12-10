@@ -101,6 +101,7 @@ const (
 	crashMethod                    Method = "crash"
 	setupConfigMethod              Method = "setupConfig"
 	getConfigMethod                Method = "getConfig"
+	validateFilterMethod           Method = "validateFilter"
 	deleteFileMethod               Method = "deleteFile"
 	getProxiesMethod               Method = "getProxies"
 	changeProxyMethod              Method = "changeProxy"
