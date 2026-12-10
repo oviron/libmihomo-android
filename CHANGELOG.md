@@ -8,6 +8,8 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.18] — 2026-12-10
+
 ### Changed
 - `testGroups` sends each member's delay as a `groupDelay` message as soon as
   that member's test ends, so one dead node no longer holds every other
