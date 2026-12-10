@@ -202,3 +202,74 @@ func TestRunCycleDoesNotDeadlock(t *testing.T) {
 		}
 	})
 }
+
+func TestMembersReportsAFastMemberBeforeASlowOneEnds(t *testing.T) {
+	fastReported := make(chan struct{})
+	slowDone := make(chan struct{})
+	test := func(name string) int {
+		if name == "fast" {
+			return 40
+		}
+		// The slow member ends only once the fast one is reported, or after
+		// a while: if reports waited for every member, the fast report would
+		// come only after the slow member ended.
+		select {
+		case <-fastReported:
+		case <-time.After(2 * time.Second):
+		}
+		close(slowDone)
+		return -1
+	}
+	var mu sync.Mutex
+	reports := map[string]int{}
+	report := func(name string, delay int) {
+		mu.Lock()
+		reports[name] = delay
+		mu.Unlock()
+		if name == "fast" {
+			select {
+			case <-slowDone:
+				t.Errorf("fast reported only after the slow member ended")
+			default:
+			}
+			close(fastReported)
+		}
+	}
+	got := Members([]string{"slow", "fast"}, test, report)
+	if want := []int{-1, 40}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Members = %v, want %v", got, want)
+	}
+	if want := map[string]int{"fast": 40, "slow": -1}; !reflect.DeepEqual(reports, want) {
+		t.Fatalf("reports = %v, want %v", reports, want)
+	}
+}
+
+func TestMembersTestsAndReportsEachMemberOnce(t *testing.T) {
+	// Two members may share a name (nodes of two providers): each is its own.
+	members := []string{"a", "b", "a", "dd"}
+	var mu sync.Mutex
+	tested, reported := 0, map[int]int{}
+	got := Members(members, func(name string) int {
+		mu.Lock()
+		tested++
+		mu.Unlock()
+		return len(name) * 10
+	}, func(name string, delay int) {
+		mu.Lock()
+		reported[delay]++
+		mu.Unlock()
+	})
+	if want := []int{10, 10, 10, 20}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Members = %v, want %v", got, want)
+	}
+	if want := map[int]int{10: 3, 20: 1}; tested != 4 || !reflect.DeepEqual(reported, want) {
+		t.Fatalf("tested %d, reports %v; want 4 and %v", tested, reported, want)
+	}
+}
+
+func TestMembersOfNothingReturnsAtOnce(t *testing.T) {
+	got := Members(nil, func(string) int { t.Fatal("test called"); return 0 }, func(string, int) { t.Fatal("report called") })
+	if len(got) != 0 {
+		t.Fatalf("Members = %v, want empty", got)
+	}
+}
