@@ -27,7 +27,9 @@ type groupState struct {
 
 // handleTestGroups tests the named groups and their nested groups at once, a
 // parent testing a nested group only after it re-picked, and seats each
-// unpinned url-test group on its fastest member, skipping the tolerance.
+// unpinned url-test group on its fastest member, skipping the tolerance. Each
+// member's delay goes out as a GroupDelayMessage as soon as it is measured,
+// and each group's as a whole once it is seated; the reply holds the groups.
 func handleTestGroups(names []string, defaultURL string, timeoutMs int) string {
 	// Groups live in tunnel.Proxies(); a provider node of the same name must not hide one.
 	proxies := tunnel.Proxies()
@@ -78,19 +80,27 @@ func handleTestGroups(names []string, defaultURL string, timeoutMs int) string {
 		url := urlOf(state)
 		members := g.Proxies()
 		expected, _ := utils.NewUnsignedRanges[uint16](expectedStatusOf(name))
-		delays := testMembers(members, url, expected, timeoutMs, await)
-		// mihomo picks by its shared alive flag, which a reply outside
-		// expected-status clears; showing and seating by it keeps us in step.
+		// Each member reports the moment its test ends, so one dead member's
+		// timeout holds back no other result.
+		measured := grouptest.Members(members, func(m C.Proxy) int {
+			await(m.Name())
+			return testProxy(m, url, expected, timeoutMs)
+		}, func(m C.Proxy, delay int) {
+			sendMessage(Message{Type: GroupDelayMessage, Data: memberDelays(m, url, aliveDelay(m, url, delay), step)})
+		})
+		// The alive flag is shared with every other test of the same node and
+		// URL running now, so it is read again once all are done: seating and
+		// the group's final report go by it.
+		memberNames := make([]string, len(members))
+		delays := make(map[string]int, len(members))
+		for i, m := range members {
+			memberNames[i] = m.Name()
+			delays[m.Name()] = measured[i]
+		}
 		for _, m := range members {
 			if !m.AliveForTestUrl(url) {
 				delays[m.Name()] = -1
 			}
-		}
-		memberNames := make([]string, len(members))
-		found := make([]GroupDelay, 0, 2*len(members))
-		for i, m := range members {
-			memberNames[i] = m.Name()
-			found = append(found, GroupDelay{Name: m.Name(), URL: url, Value: delays[m.Name()]})
 		}
 		if ut, ok := g.(*outboundgroup.URLTest); ok {
 			// The pin is read again here: the user may have pinned during the test.
@@ -100,8 +110,13 @@ func handleTestGroups(names []string, defaultURL string, timeoutMs int) string {
 			}
 			pickMu.Unlock()
 		}
-		// A nested group's tile shows the node it resolves to: give that node
-		// the delay this group picked by, so the screen and the pick agree.
+		// The whole group once more, after seating: the members first, then
+		// the nodes nested groups resolve to, so a nested group's delay wins
+		// over its pick's own when both are members.
+		found := make([]GroupDelay, 0, 2*len(members))
+		for _, m := range members {
+			found = append(found, GroupDelay{Name: m.Name(), URL: url, Value: delays[m.Name()]})
+		}
 		for _, m := range members {
 			if leaf, leafURL, ok := grouptest.Leaf(m.Name(), step); ok {
 				found = append(found, GroupDelay{Name: leaf, URL: leafURL, Value: delays[m.Name()]})
@@ -110,7 +125,6 @@ func handleTestGroups(names []string, defaultURL string, timeoutMs int) string {
 		mu.Lock()
 		results = append(results, found...)
 		mu.Unlock()
-		// Each group reports as it finishes; a parent waits on its slowest member.
 		sendMessage(Message{Type: GroupDelayMessage, Data: found})
 	})
 	data, err := json.Marshal(results)
@@ -128,23 +142,23 @@ func stateOf(g outboundgroup.ProxyGroup) groupState {
 	return state
 }
 
-// testMembers tests a nested group only once await says it has re-picked; the
-// plain members start at once.
-func testMembers(members []C.Proxy, url string, expected utils.IntRanges[uint16], timeoutMs int, await func(string)) map[string]int {
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	out := make(map[string]int, len(members))
-	for _, m := range members {
-		wg.Add(1)
-		go func(m C.Proxy) {
-			defer wg.Done()
-			await(m.Name())
-			delay := testProxy(m, url, expected, timeoutMs)
-			mu.Lock()
-			out[m.Name()] = delay
-			mu.Unlock()
-		}(m)
+// aliveDelay is delay, or -1 once the node's alive flag for url is down:
+// mihomo picks by that shared flag, which a reply outside expected-status
+// clears, so showing and seating by it keeps us in step.
+func aliveDelay(m C.Proxy, url string, delay int) int {
+	if !m.AliveForTestUrl(url) {
+		return -1
 	}
-	wg.Wait()
+	return delay
+}
+
+// memberDelays is one member's delay and, for a nested group, the same delay
+// for the node it resolves to: that node's tile shows the group's delay, so
+// the screen and the pick agree. A nested group is tested after it re-picked.
+func memberDelays(m C.Proxy, url string, delay int, step func(string) (string, string, bool)) []GroupDelay {
+	out := []GroupDelay{{Name: m.Name(), URL: url, Value: delay}}
+	if leaf, leafURL, ok := grouptest.Leaf(m.Name(), step); ok {
+		out = append(out, GroupDelay{Name: leaf, URL: leafURL, Value: delay})
+	}
 	return out
 }

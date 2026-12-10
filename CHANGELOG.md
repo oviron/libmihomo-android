@@ -8,6 +8,13 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+### Changed
+- `testGroups` sends each member's delay as a `groupDelay` message as soon as
+  that member's test ends, so one dead node no longer holds every other
+  result back until its timeout. Each group is still sent whole once its
+  members are done and an unpinned url-test group is seated; that message and
+  the reply carry the final values.
+
 ## [0.3.17] — 2026-12-09
 
 **`bridgeABI` 4.** `startTUN` now returns its error, so the JNI signature

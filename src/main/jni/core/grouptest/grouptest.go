@@ -52,6 +52,25 @@ func Run(order []string, run func(name string, await func(child string))) {
 	wg.Wait()
 }
 
+// Members tests every member at once and hands each result to report as soon
+// as that member is done, so a slow or dead member holds back no other. report
+// may run on several goroutines at once. Members returns the delays in the
+// order of members once all are done.
+func Members[T any](members []T, test func(T) int, report func(T, int)) []int {
+	var wg sync.WaitGroup
+	out := make([]int, len(members))
+	for i, m := range members {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			out[i] = test(m)
+			report(m, out[i])
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
 // Fastest returns the member with the lowest delay; a delay <= 0 is a failure
 // and a tie goes to the earlier member.
 func Fastest(members []string, delays map[string]int) (string, bool) {
