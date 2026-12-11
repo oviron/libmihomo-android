@@ -20,6 +20,7 @@ import (
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 
+	"github.com/oviron/libmihomo-android/configgen"
 	"github.com/oviron/libmihomo-android/configload"
 	"github.com/oviron/libmihomo-android/dnsquery"
 	"github.com/oviron/libmihomo-android/geodb"
@@ -42,6 +43,9 @@ var (
 	groupExpected     map[string]string
 	proxyGroupOrderMu sync.RWMutex
 	dnsQueries        = dnsquery.NewLog(500)
+	// configGen refuses a late apply; every use holds runLock, so a fence
+	// waits for the apply that runs.
+	configGen configgen.Gate
 )
 
 func updateListeners() {
@@ -91,9 +95,18 @@ func readFile(path string) ([]byte, error) {
 	return data, err
 }
 
-func updateConfig(params *UpdateParams) {
+// updateConfig changes what runs, so it is numbered like a full apply;
+// a stale one changes nothing.
+func updateConfig(params *UpdateParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
+	return configGen.Apply(params.Generation, func() error {
+		patchGeneral(params)
+		return nil
+	})
+}
+
+func patchGeneral(params *UpdateParams) {
 	general := currentConfig.General
 	if params.MixedPort != nil {
 		general.MixedPort = *params.MixedPort
@@ -163,23 +176,28 @@ func updateConfig(params *UpdateParams) {
 // geo databases kept up to date. With nothing applied yet (a cold start),
 // nothing is applied, so the caller sees the error and starts no tunnel
 // (startTUN refuses one without a config). Falling back to mihomo's default
-// config instead would route a running tunnel DIRECT.
+// config instead would route a running tunnel DIRECT. A numbered config no
+// newer than what runs, or below the fence, is refused before it is read.
 func applyConfig(params *SetupParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
-	configPath := filepath.Join(C.Path.HomeDir(), configFileName)
-
-	profile, err := configload.Apply(configPath, params.SelectedMap)
+	err := configGen.Apply(params.Generation, func() error {
+		configPath := filepath.Join(C.Path.HomeDir(), configFileName)
+		profile, err := configload.Apply(configPath, params.SelectedMap)
+		if err != nil {
+			return err
+		}
+		currentConfig = profile.Config
+		geoInUse = profile.Geo
+		publishProxyGroupOrder(profile.GroupOrder, profile.GroupExpected)
+		startGeoUpdater()
+		dnsquery.Install(dnsQueries)
+		return nil
+	})
 	if err != nil {
 		log.Errorln("[Config] %s not applied, keeping the running config: %v", configFileName, err)
-		return err
 	}
-	currentConfig = profile.Config
-	geoInUse = profile.Geo
-	publishProxyGroupOrder(profile.GroupOrder, profile.GroupExpected)
-	startGeoUpdater()
-	dnsquery.Install(dnsQueries)
-	return nil
+	return err
 }
 
 // Keep last good order on empty: UI falls back to alphabetical otherwise.
