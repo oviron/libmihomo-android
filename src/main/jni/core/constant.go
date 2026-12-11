@@ -21,8 +21,11 @@ type InitParams struct {
 	MemoryLimitMB int `json:"memory-limit-mb"`
 }
 
+// Generation, in SetupParams and UpdateParams, numbers the config a front
+// end hands the core (configgen); 0 or absent is unnumbered, as before.
 type SetupParams struct {
 	SelectedMap map[string]string `json:"selected-map"`
+	Generation  int64             `json:"generation"`
 }
 
 type UpdateParams struct {
@@ -37,6 +40,7 @@ type UpdateParams struct {
 	TCPConcurrent   *bool              `json:"tcp-concurrent"`
 	Interface       *string            `json:"interface-name"`
 	UnifiedDelay    *bool              `json:"unified-delay"`
+	Generation      int64              `json:"generation"`
 }
 
 type tunSchema struct {
@@ -102,6 +106,7 @@ const (
 	setupConfigMethod              Method = "setupConfig"
 	getConfigMethod                Method = "getConfig"
 	validateFilterMethod           Method = "validateFilter"
+	fenceConfigMethod              Method = "fenceConfig"
 	deleteFileMethod               Method = "deleteFile"
 	getProxiesMethod               Method = "getProxies"
 	changeProxyMethod              Method = "changeProxy"

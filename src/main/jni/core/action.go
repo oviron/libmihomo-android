@@ -141,6 +141,14 @@ func handleAction(action *Action, result ActionResult) {
 		}
 		result.success(filtercheck.Check(filter))
 		return
+	case fenceConfigMethod:
+		fence, err := handleFenceConfig(action.Data)
+		if err != nil {
+			result.error(err.Error())
+			return
+		}
+		result.success(fence)
+		return
 	case validateConfigMethod:
 		path, ok := parseStringData(action.Data, &result)
 		if !ok {

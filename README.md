@@ -67,11 +67,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.19)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.20)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
-| `v0.3.19` – `v0.3.17` | `v1.19.34` | 4 |
+| `v0.3.20` – `v0.3.17` | `v1.19.34` | 4 |
 | `v0.3.16` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
 | `v0.3.11` – `v0.3.6` | `v1.19.32` | 3 |
@@ -111,7 +111,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.19"
+val mihomoVersion = "0.3.20"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -224,6 +224,8 @@ small:
 | :--- | :--- | :--- |
 | `getConfigSummary` | profile path | Mode, `dns.enable`, the tun block's `enable` / `include-package` / `exclude-package`, proxy names and types, groups with their members, provider names, `rule-count`. Same keys as `getConfig`, without proxy settings. |
 | `getConnections`, `subscribeConnections` | optional `{"limit": N, "offset": M}` (a JSON string or object), or a bare number as the limit | With `N > 0`, a page of up to `N` connections from `M` (both 0..2³¹−1), most recently started first with ties in ID order, plus `connectionsTotal` and `offset`; without it, every connection as before. Each call pages a fresh snapshot. |
+| `setupConfig`, `updateConfig` | a JSON string of settings, now with an optional `"generation"` (int64, also in `quickSetup`'s `setupJson`) | `""` once applied, else why not. A front end numbers its configs with rising generations: generation `G > 0` is refused with `stale generation G ≤ M` while the core runs generation `M ≥ G`, or `stale generation G < F (fenced)` below a fence `F`. A refused config is not read and changes nothing. `0` or absent is unnumbered: applied as before, never refused, and the core then runs generation 0. |
+| `fenceConfig` | `{"generation": G}`, a JSON string or object, `G ≥ 0` | `{"applied": N}`, the generation the core runs (0 for none or unnumbered). From then on every numbered config below `G` is refused; the answer waits for an apply that is running. To settle an apply whose answer was lost, fence at the generation you send next: the lost one runs if `applied` is its generation, and otherwise never will. |
 | `validateFilter` | a proxy-group or provider `filter` / `exclude-filter` | `""` when the core compiles it, else why not. Split by a backtick and each part compiled with regexp2 as the core does; a config with a bad filter makes the core panic when it builds the group. |
 | `updateGeoDatabases` | — | Updates the geo databases the accepted config reads, one at a time, each validated and swapped in with one rename. A list of `{"type", "file", "updated", "error"}`. |
 
@@ -236,10 +238,12 @@ large connection lists with `limit`/`offset` instead. Other replies, such as
 
 A core that lacks an action answers `code: -1` with
 `data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions
-above; `Clash.load` refuses a core of another ABI.
+above except `validateFilter` (since v0.3.19), `fenceConfig` and
+`generation` (after v0.3.19); an older core ignores `generation`.
+`Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.19`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.20`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 

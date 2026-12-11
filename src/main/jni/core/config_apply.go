@@ -8,6 +8,7 @@ import (
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/log"
 
+	"github.com/oviron/libmihomo-android/configgen"
 	"github.com/oviron/libmihomo-android/configload"
 )
 
@@ -48,7 +49,39 @@ func handleUpdateConfig(bytes []byte) string {
 	if err := json.Unmarshal(bytes, params); err != nil {
 		return err.Error()
 	}
-	updateConfig(params)
+	if err := updateConfig(params); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// handleFenceConfig settles an apply whose answer the front end lost: it
+// fences at the generation it sends next, and the answer says whether the
+// lost one runs. Under runLock the fence waits for an apply that runs.
+func handleFenceConfig(data any) (configgen.FenceReply, error) {
+	gen, err := configgen.ParseFence(data)
+	if err != nil {
+		return configgen.FenceReply{}, err
+	}
+	runLock.Lock()
+	defer runLock.Unlock()
+	applied, err := configGen.Fence(gen)
+	if err != nil {
+		return configgen.FenceReply{}, err
+	}
+	return configgen.FenceReply{Applied: applied}, nil
+}
+
+// staleSetup refuses a quickSetup whose config is already stale before it
+// initializes anything. applyConfig decides; this only spares the work.
+func staleSetup(setupParams string) string {
+	var params SetupParams
+	if err := UnmarshalJson([]byte(setupParams), &params); err != nil {
+		return "" // handleSetupConfig reports it
+	}
+	if err := configGen.Check(params.Generation); err != nil {
+		return err.Error()
+	}
 	return ""
 }
 

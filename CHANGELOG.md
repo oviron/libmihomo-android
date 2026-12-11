@@ -8,6 +8,27 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.20] — 2026-12-11
+
+### Added
+- Config generations. `setupConfig`, `updateConfig` and `quickSetup` take an
+  optional `"generation"` (int64); the core refuses a numbered config no newer
+  than the one it runs with `stale generation N ≤ M`, without reading it or
+  changing anything, so a late apply can no longer replace a newer one.
+  Absent or 0 applies as before.
+- `fenceConfig` action: `{"generation": G}` refuses every numbered config
+  below `G` from then on and answers `{"applied": N}`, the generation the
+  core runs. A front end settles an apply whose answer it lost without a
+  full apply: it fences at the generation it sends next, and the lost one
+  either runs now or never will.
+
+### Fixed
+- A `quickSetup` that fails while the listeners run no longer marks them
+  stopped; the running config keeps running, as it did before the call.
+
+### Security
+- `golang.org/x/net` v0.64.0 (GO-2026-7051: excessive CPU use in IDNA processing, reachable from the geo database download).
+
 ## [0.3.19] — 2026-12-11
 
 ### Added
