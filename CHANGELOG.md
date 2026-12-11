@@ -8,6 +8,8 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.20] — 2026-12-11
+
 ### Added
 - Config generations. `setupConfig`, `updateConfig` and `quickSetup` take an
   optional `"generation"` (int64); the core refuses a numbered config no newer
