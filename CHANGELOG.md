@@ -26,6 +26,9 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 - A `quickSetup` that fails while the listeners run no longer marks them
   stopped; the running config keeps running, as it did before the call.
 
+### Security
+- `golang.org/x/net` v0.64.0 (GO-2026-7051: excessive CPU use in IDNA processing, reachable from the geo database download).
+
 ## [0.3.19] — 2026-12-11
 
 ### Added
