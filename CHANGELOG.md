@@ -8,6 +8,15 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.22] — 2026-12-12
+
+### Changed
+- Bumped Go dependencies of the core: `github.com/gofrs/uuid/v5` `v5.4.0` →
+  `v5.5.1`, `github.com/miekg/dns` `v1.1.73` → `v1.1.74`,
+  `github.com/oschwald/maxminddb-golang` `v1.12.0` → `v1.13.1`,
+  `golang.org/x/sys` `v0.50.0` → `v0.51.0`. No CVE fixes. Bridge untouched:
+  `bridgeABI` stays 4.
+
 ## [0.3.21] — 2026-12-12
 
 ### Changed

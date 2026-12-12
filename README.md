@@ -67,11 +67,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.21)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.22)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
-| `v0.3.21` | `v1.19.35` | 4 |
+| `v0.3.22` – `v0.3.21` | `v1.19.35` | 4 |
 | `v0.3.20` – `v0.3.17` | `v1.19.34` | 4 |
 | `v0.3.16` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
@@ -112,7 +112,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.21"
+val mihomoVersion = "0.3.22"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -244,7 +244,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.21`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.22`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
