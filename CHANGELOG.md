@@ -8,6 +8,23 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.21] — 2026-12-12
+
+### Changed
+- Bumped bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo)
+  `v1.19.34` → `v1.19.35`. No CVE fixes this time. `random` no longer picks
+  the `ios` fingerprint, so every fingerprint it picks carries an
+  X25519MLKEM768 key share. The client-path fixes: PROCESS-NAME and
+  PROCESS-PATH rules no longer miss when a process exits during the lookup,
+  domains are lowercased before rule matching, in-flight DNS lookups are
+  dropped on a connection reset, a DIRECT UDP self-loop on a source port
+  collision is avoided, expired XHTTP connections are no longer reused, the
+  `msftncsi` typo in the default `fake-ip-filter` is fixed, ShadowTLS v2
+  works with X25519MLKEM768, and several IPv6 fixes in TUN. New options:
+  `max-receive-buffer-per-stream` for XHTTP over HTTP/2 and turning off the
+  redir-host mapping in fake-ip mode. The wasm compiler engine is enabled on
+  Android.
+
 ## [0.3.20] — 2026-12-11
 
 ### Added

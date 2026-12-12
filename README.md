@@ -10,7 +10,7 @@
   <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/github/v/release/oviron/libmihomo-android?include_prereleases&style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
   <a href="https://github.com/oviron/libmihomo-android/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/libmihomo-android/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
   <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/badge/Android-API%2021%2B%20%C2%B7%2016%20KB%20aligned-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 21+ 16 KB aligned"></a>
-  <a href="https://github.com/MetaCubeX/mihomo"><img src="https://img.shields.io/badge/mihomo-v1.19.34-162B3D?style=flat-square" alt="mihomo v1.19.34"></a>
+  <a href="https://github.com/MetaCubeX/mihomo"><img src="https://img.shields.io/badge/mihomo-v1.19.35-162B3D?style=flat-square" alt="mihomo v1.19.35"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/libmihomo-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
 </p>
 
@@ -67,10 +67,11 @@ gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
 Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.20)</b></summary>
+<summary><b>Version matrix (v0.1.2 – v0.3.21)</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
+| `v0.3.21` | `v1.19.35` | 4 |
 | `v0.3.20` – `v0.3.17` | `v1.19.34` | 4 |
 | `v0.3.16` – `v0.3.14` | `v1.19.34` | 3 |
 | `v0.3.13` – `v0.3.12` | `v1.19.33` | 3 |
@@ -111,7 +112,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.20"
+val mihomoVersion = "0.3.21"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -243,7 +244,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.20`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.21`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
