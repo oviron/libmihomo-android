@@ -15,14 +15,14 @@ godebug (
 
 require (
 	github.com/dlclark/regexp2 v1.12.0
-	github.com/gofrs/uuid/v5 v5.4.0
+	github.com/gofrs/uuid/v5 v5.5.1
 	github.com/metacubex/http v0.1.8
 	github.com/metacubex/mihomo v1.19.35
-	github.com/miekg/dns v1.1.73
-	github.com/oschwald/maxminddb-golang v1.12.0
+	github.com/miekg/dns v1.1.74
+	github.com/oschwald/maxminddb-golang v1.13.1
 	github.com/sirupsen/logrus v1.10.2
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/protobuf v1.36.12
 )
 
