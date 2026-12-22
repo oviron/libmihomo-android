@@ -36,7 +36,7 @@ The Kotlin facade exposes a small, typed API around mihomo's Go `//export` bound
 ## Core Flavors
 
 - **Stable releases (`v0.3.x`, `main` branch):** embed clean upstream **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**.
-- **Optional prereleases (`v0.3.x-compat.N` and `v0.3.x-full.N`):** temporarily embed the `compat` and `full` layers of **[oviron/mihomo](https://github.com/oviron/mihomo)** (current browser TLS fingerprints and Xray-core 26.11.9 interoperability) while upstream catches up. In [Flint for Android](https://github.com/oviron/flint-android), these can be swapped at runtime without rebuilding the APK.
+- **Optional prereleases (`v0.3.x-compat.N` and `v0.3.x-full.N`):** temporarily embed the `compat` and `full` layers of **[oviron/mihomo](https://github.com/oviron/mihomo)** (current browser TLS fingerprints and Xray-core 26.12.22 interoperability) while upstream catches up. In [Flint for Android](https://github.com/oviron/flint-android), these can be swapped at runtime without rebuilding the APK.
 
 ## What's in each release
 

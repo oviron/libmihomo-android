@@ -36,7 +36,7 @@ Kotlin-фасад (`Clash`) даёт компактный типизирован
 ## Варианты ядра
 
 - **Стабильные релизы (`v0.3.x`, ветка `main`):** собираются на чистом апстриме **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**.
-- **Опциональные пререлизы (`v0.3.x-compat.N` и `v0.3.x-full.N`):** временно включают слои `compat` и `full` из **[oviron/mihomo](https://github.com/oviron/mihomo)** (актуальные TLS-отпечатки браузеров и совместимость с Xray-core 26.11.9), пока апстрим не догонит эти изменения. В [Flint для Android](https://github.com/oviron/flint-android/blob/main/README.ru.md) их можно переключать прямо в настройках без пересборки APK.
+- **Опциональные пререлизы (`v0.3.x-compat.N` и `v0.3.x-full.N`):** временно включают слои `compat` и `full` из **[oviron/mihomo](https://github.com/oviron/mihomo)** (актуальные TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22), пока апстрим не догонит эти изменения. В [Flint для Android](https://github.com/oviron/flint-android/blob/main/README.ru.md) их можно переключать прямо в настройках без пересборки APK.
 
 ## Состав релиза и проверка
 
