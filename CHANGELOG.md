@@ -8,6 +8,21 @@ Until v1.0 the public API is considered unstable; breaking changes bump
 
 ## [Unreleased]
 
+## [0.3.23] — 2026-12-24
+
+### Changed
+- Bumped bundled [metacubex/mihomo](https://github.com/MetaCubeX/mihomo)
+  `v1.19.35` → `v1.19.36`. No CVE fixes this time. New: a `naive` outbound
+  (NaiveProxy) with UDP over TCP, Sudoku v2, and the
+  `ssh-mldsa44-ed25519` algorithm for the SSH outbound. The client-path
+  fixes: number ranges out of bounds in a config are rejected instead of
+  overflowing, a VLESS UDP packet larger than the read buffer is truncated
+  instead of failing the read, h2mux no longer sends uninitialized padding,
+  Mekya no longer spins when `polling-interval-initial` is omitted, and
+  `ss://` links with padded base64 and the `host` of Trojan WebSocket links
+  are read correctly. The `naive` outbound makes `libclash.so` about 5 MB
+  larger per ABI. Bridge untouched: `bridgeABI` stays 4.
+
 ## [0.3.22] — 2026-12-12
 
 ### Changed
