@@ -194,6 +194,17 @@ To rotate or provision for a fork before cutting a release tag:
 3. Copy `/tmp/aar-keys/oviron-signing-hybrid.pub` to the repository root,
    remove `/tmp/aar-keys`, and commit `oviron-signing-hybrid.pub`.
 
+### Signing libconcord-android
+
+`oviron/concord` has no keys: `sign-concord.yml` here signs its `.aar` after
+checking the attestation from that repository. For a published release:
+
+```sh
+gh workflow run sign-concord.yml -R oviron/libmihomo-android -f tag=vX.Y.Z-oviron.N
+gh run download <run id> -R oviron/libmihomo-android -n signatures -D signatures
+gh release upload vX.Y.Z-oviron.N signatures/* -R oviron/concord
+```
+
 ## Verifying releases at build time
 
 Recommended consumer-side pattern (`build.gradle.kts`):

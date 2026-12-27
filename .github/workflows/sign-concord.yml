@@ -1,0 +1,78 @@
+name: sign-concord
+
+# Signs the .aar of an oviron/concord release with the keys the libmihomo .aar
+# is signed with, which the consumer pins for both. The keys stay in this
+# repository: concord merges its upstream's code and has none. The signatures
+# are left as an artifact, to be uploaded to that release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release of oviron/concord, vX.Y.Z-oviron.N
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5.6.0
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+
+      - name: Download the release and check where it was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-oviron\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not vX.Y.Z-oviron.N"; exit 1
+          fi
+          AAR="libconcord-android-$TAG.aar"
+          gh release download "$TAG" -R oviron/concord -p "$AAR" -p SHA256SUMS -D dist
+          (cd dist && sha256sum --strict -c SHA256SUMS && rm SHA256SUMS)
+          gh attestation verify "dist/$AAR" -R oviron/concord \
+            --signer-workflow oviron/concord/.github/workflows/android-release.yaml \
+            --source-ref "refs/tags/$TAG"
+
+      - name: Build the signer
+        run: cd tools/sign-aar && go build -o "$RUNNER_TEMP/sign-aar" .
+
+      - name: Import GPG key
+        uses: crazy-max/ghaction-import-gpg@e89d40939c28e39f97cf32126055eeae86ba74ec  # v6.3.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Sign
+        env:
+          AAR_ED25519_KEY: ${{ secrets.AAR_ED25519_KEY }}
+          AAR_MLDSA65_KEY: ${{ secrets.AAR_MLDSA65_KEY }}
+        run: |
+          AAR="dist/libconcord-android-$TAG.aar"
+          gpg --batch --yes --detach-sign --armor "$AAR"
+          gpg --batch --verify "$AAR.asc" "$AAR"
+          "$RUNNER_TEMP/sign-aar" -sign -pub oviron-signing-hybrid.pub "$AAR"
+          "$RUNNER_TEMP/sign-aar" -verify -pub oviron-signing-hybrid.pub "$AAR"
+
+      - name: Upload the signatures
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: signatures
+          path: |
+            dist/*.aar.asc
+            dist/*.aar.sig
+          if-no-files-found: error
