@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 
 	"github.com/metacubex/mihomo/adapter"
-	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
@@ -24,6 +23,7 @@ import (
 	"github.com/oviron/libmihomo-android/configload"
 	"github.com/oviron/libmihomo-android/dnsquery"
 	"github.com/oviron/libmihomo-android/geodb"
+	"github.com/oviron/libmihomo-android/inbounds"
 )
 
 // Mihomo profile filename inside the consumer-supplied home directory.
@@ -55,26 +55,7 @@ func updateListeners() {
 	if currentConfig == nil {
 		return
 	}
-	listeners := currentConfig.Listeners
-	general := currentConfig.General
-	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)
-
-	allowLan := general.AllowLan
-	listener.SetAllowLan(allowLan)
-	inbound.SetSkipAuthPrefixes(general.SkipAuthPrefixes)
-	inbound.SetAllowedIPs(general.LanAllowedIPs)
-	inbound.SetDisAllowedIPs(general.LanDisAllowedIPs)
-
-	bindAddress := general.BindAddress
-	listener.SetBindAddress(bindAddress)
-	listener.ReCreateHTTP(general.Port, tunnel.Tunnel)
-	listener.ReCreateSocks(general.SocksPort, tunnel.Tunnel)
-	listener.ReCreateRedir(general.RedirPort, tunnel.Tunnel)
-	listener.ReCreateTProxy(general.TProxyPort, tunnel.Tunnel)
-	listener.ReCreateMixed(general.MixedPort, tunnel.Tunnel)
-	listener.ReCreateShadowSocks(general.ShadowSocksConfig, tunnel.Tunnel)
-	listener.ReCreateVmess(general.VmessConfig, tunnel.Tunnel)
-	listener.ReCreateTuic(general.TuicServer, tunnel.Tunnel)
+	inbounds.Open(currentConfig)
 }
 
 func defaultSetupParams() *SetupParams {
@@ -178,12 +159,13 @@ func patchGeneral(params *UpdateParams) {
 // (startTUN refuses one without a config). Falling back to mihomo's default
 // config instead would route a running tunnel DIRECT. A numbered config no
 // newer than what runs, or below the fence, is refused before it is read.
+// A stopped core opens the config's ports when it is started.
 func applyConfig(params *SetupParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
 	err := configGen.Apply(params.Generation, func() error {
 		configPath := filepath.Join(C.Path.HomeDir(), configFileName)
-		profile, err := configload.Apply(configPath, params.SelectedMap)
+		profile, err := configload.Apply(configPath, params.SelectedMap, isRunning.Load())
 		if err != nil {
 			return err
 		}

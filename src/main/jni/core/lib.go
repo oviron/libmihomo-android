@@ -243,7 +243,9 @@ func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
 	var action = &Action{}
 	err := json.Unmarshal([]byte(params), action)
 	if err != nil {
-		invokeResult(callback, err.Error())
+		// No id or method to answer to; the callback is given back all the same.
+		result := ActionResult{callback: callback}
+		result.error(err.Error())
 		return
 	}
 	result := ActionResult{

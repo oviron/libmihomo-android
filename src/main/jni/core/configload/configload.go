@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/mihomo/hub/executor"
 
 	"github.com/oviron/libmihomo-android/geodb"
+	"github.com/oviron/libmihomo-android/inbounds"
 )
 
 // Profile is a parsed config ready to apply, with what parsing loses: the
@@ -33,12 +34,18 @@ type Profile struct {
 // upstream does: one that fails to load is logged and stays empty. The
 // caller's group selections are set after that, as before: a provider
 // downloads through its group's default or cached selection.
-func Apply(path string, selected map[string]string) (*Profile, error) {
+//
+// The profile's ports open only if listen: a stopped core opens none.
+func Apply(path string, selected map[string]string, listen bool) (*Profile, error) {
 	profile, err := Load(path)
 	if err != nil {
 		return nil, err
 	}
-	executor.ApplyConfig(profile.Config, true)
+	live := profile.Config
+	if !listen {
+		live = inbounds.Without(live)
+	}
+	executor.ApplyConfig(live, true)
 	SelectInGroups(profile.Config.Proxies, selected)
 	return profile, nil
 }

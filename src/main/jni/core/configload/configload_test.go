@@ -1,6 +1,7 @@
 package configload
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"github.com/metacubex/mihomo/component/geodata"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
+
+	"github.com/oviron/libmihomo-android/inbounds"
 )
 
 // The live tunnel these tests apply to is mihomo's process-wide one, so
@@ -77,7 +80,7 @@ func TestColdStartAppliesNothing(t *testing.T) {
 	if len(before) != 0 {
 		t.Skipf("the tunnel already has rules: %v", before)
 	}
-	if _, err := Apply(writeProfile(t, dir, "mode: rule\nrules:\n  - MATCH,missing-proxy\n"), nil); err == nil {
+	if _, err := Apply(writeProfile(t, dir, "mode: rule\nrules:\n  - MATCH,missing-proxy\n"), nil, true); err == nil {
 		t.Fatal("Apply of a broken profile succeeded")
 	}
 	if got := liveRules(); len(got) != 0 {
@@ -90,7 +93,7 @@ func TestColdStartAppliesNothing(t *testing.T) {
 
 func TestApplyKeepsYAMLGroupOrderAndSelects(t *testing.T) {
 	dir := home(t)
-	profile, err := Apply(writeProfile(t, dir, goodProfile), map[string]string{"Zeta": "other"})
+	profile, err := Apply(writeProfile(t, dir, goodProfile), map[string]string{"Zeta": "other"}, true)
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
@@ -121,12 +124,12 @@ func TestApplyFailureKeepsTheRunningConfig(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := home(t)
-			if _, err := Apply(writeProfile(t, dir, goodProfile), nil); err != nil {
+			if _, err := Apply(writeProfile(t, dir, goodProfile), nil, true); err != nil {
 				t.Fatalf("Apply good: %v", err)
 			}
 			rules, mode, mmdbURL := liveRules(), tunnel.Mode(), geodata.MmdbUrl()
 
-			profile, err := Apply(writeProfile(t, dir, body), nil)
+			profile, err := Apply(writeProfile(t, dir, body), nil, true)
 			if err == nil {
 				t.Fatal("Apply succeeded, want an error")
 			}
@@ -149,7 +152,7 @@ func TestApplyFailureKeepsTheRunningConfig(t *testing.T) {
 // own mode and rules meanwhile.
 func TestParseDoesNotReachTheRunningTunnel(t *testing.T) {
 	dir := home(t)
-	if _, err := Apply(writeProfile(t, dir, goodProfile), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, goodProfile), nil, true); err != nil {
 		t.Fatalf("Apply good: %v", err)
 	}
 	rules, mode := liveRules(), tunnel.Mode()
@@ -165,7 +168,7 @@ func TestParseDoesNotReachTheRunningTunnel(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := Apply(writeProfile(t, dir, "mode: direct\ngeox-url:\n  mmdb: "+srv.URL+"/country.mmdb\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,p\n"), nil)
+		_, err := Apply(writeProfile(t, dir, "mode: direct\ngeox-url:\n  mmdb: "+srv.URL+"/country.mmdb\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,p\n"), nil, true)
 		done <- err
 	}()
 	select {
@@ -191,10 +194,10 @@ func TestParseDoesNotReachTheRunningTunnel(t *testing.T) {
 // The candidate's own mode is what it runs with once accepted.
 func TestApplyKeepsTheCandidatesMode(t *testing.T) {
 	dir := home(t)
-	if _, err := Apply(writeProfile(t, dir, goodProfile), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, goodProfile), nil, true); err != nil {
 		t.Fatal(err)
 	}
-	profile, err := Apply(writeProfile(t, dir, "mode: global\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - MATCH,p\n"), nil)
+	profile, err := Apply(writeProfile(t, dir, "mode: global\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - MATCH,p\n"), nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,5 +209,44 @@ func TestApplyKeepsTheCandidatesMode(t *testing.T) {
 func TestLoadMissingFile(t *testing.T) {
 	if _, err := Load(filepath.Join(t.TempDir(), "config.yaml")); err == nil {
 		t.Fatal("Load of a missing file succeeded")
+	}
+}
+
+func TestAStoppedCoreOpensNoPort(t *testing.T) {
+	dir := home(t)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := l.Addr().String()
+	_ = l.Close()
+	_, port, _ := net.SplitHostPort(address)
+	path := writeProfile(t, dir, "mixed-port: "+port+goodProfile)
+	t.Cleanup(inbounds.Close)
+	opened := func() bool {
+		c, err := net.DialTimeout("tcp", address, time.Second)
+		if err == nil {
+			_ = c.Close()
+		}
+		return err == nil
+	}
+
+	profile, err := Apply(path, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened() {
+		t.Error("the port is open though the core is stopped")
+	}
+	if got := liveRules(); len(got) != 2 {
+		t.Errorf("rules = %v", got)
+	}
+	inbounds.Open(profile.Config)
+	if !opened() {
+		t.Error("the start did not open the port")
+	}
+	inbounds.Close()
+	if _, err := Apply(path, nil, true); err != nil || !opened() {
+		t.Errorf("a running core did not open the port: %v", err)
 	}
 }

@@ -142,7 +142,7 @@ jobs:
       # DefaultRawConfig against ApplyConfig), so it runs without -race.
       - name: go test (host-testable packages)
         working-directory: src/main/jni/core
-        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ ./connpage/ && go test ./configload/
+        run: go test -race ./dnsquery/ ./selection/ ./grouptest/ ./geodb/ ./reply/ ./connpage/ && go test ./configload/ ./inbounds/
 
       # reply has a streaming encoder (encoding/json/v2) and a v1 fallback;
       # the fallback is what a toolchain without the experiment builds.

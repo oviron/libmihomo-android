@@ -30,7 +30,7 @@ func geoipDat(t *testing.T) []byte {
 // it is refused before anything changes.
 func TestGeodataModeSwitch(t *testing.T) {
 	dir := home(t)
-	if _, err := Apply(writeProfile(t, dir, goodProfile), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, goodProfile), nil, true); err != nil {
 		t.Fatal(err)
 	}
 	if geodata.GeodataMode() {
@@ -38,7 +38,7 @@ func TestGeodataModeSwitch(t *testing.T) {
 	}
 	cand := "mode: rule\ngeodata-mode: true\ngeox-url:\n  geoip: %s\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,DIRECT\n"
 
-	_, err := Apply(writeProfile(t, dir, strings.Replace(cand, "%s", "http://127.0.0.1:1/geoip.dat", 1)), nil)
+	_, err := Apply(writeProfile(t, dir, strings.Replace(cand, "%s", "http://127.0.0.1:1/geoip.dat", 1)), nil, true)
 	if err == nil || !strings.Contains(err.Error(), "geodata-mode") {
 		t.Fatalf("Apply = %v; want a refusal before the parse", err)
 	}
@@ -49,7 +49,7 @@ func TestGeodataModeSwitch(t *testing.T) {
 	dat := geoipDat(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(dat) }))
 	defer srv.Close()
-	if _, err := Apply(writeProfile(t, dir, strings.Replace(cand, "%s", srv.URL+"/geoip.dat", 1)), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, strings.Replace(cand, "%s", srv.URL+"/geoip.dat", 1)), nil, true); err != nil {
 		t.Fatalf("Apply with its database reachable: %v", err)
 	}
 	if !geodata.GeodataMode() {
@@ -72,7 +72,7 @@ func TestSwitchToMMDBMode(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(dat) }))
 		defer srv.Close()
 		live := "mode: rule\ngeodata-mode: true\ngeox-url:\n  geoip: " + srv.URL + "/geoip.dat\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,DIRECT\n"
-		if _, err := Apply(writeProfile(t, dir, live), nil); err != nil || !geodata.GeodataMode() {
+		if _, err := Apply(writeProfile(t, dir, live), nil, true); err != nil || !geodata.GeodataMode() {
 			t.Fatalf("live .dat config: %v, geodata mode %v", err, geodata.GeodataMode())
 		}
 	}
@@ -81,7 +81,7 @@ func TestSwitchToMMDBMode(t *testing.T) {
 
 	toDat()
 	noGeoIP := "mode: rule\ngeodata-mode: false\ngeox-url:\n  mmdb: http://127.0.0.1:1/country.mmdb\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - MATCH,DIRECT\n"
-	if _, err := Apply(writeProfile(t, dir, noGeoIP), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, noGeoIP), nil, true); err != nil {
 		t.Fatalf("a switch without country lookups was refused: %v", err)
 	}
 	if _, err := os.Stat(mmdbPath); err == nil {
@@ -90,7 +90,7 @@ func TestSwitchToMMDBMode(t *testing.T) {
 
 	toDat()
 	withGeoIP := "mode: rule\ngeodata-mode: false\ngeox-url:\n  mmdb: %s\nproxies:\n  - {name: p, type: socks5, server: proxy.example.invalid, port: 1}\nrules:\n  - GEOIP,CN,DIRECT\n  - MATCH,DIRECT\n"
-	_, err := Apply(writeProfile(t, dir, strings.Replace(withGeoIP, "%s", "http://127.0.0.1:1/country.mmdb", 1)), nil)
+	_, err := Apply(writeProfile(t, dir, strings.Replace(withGeoIP, "%s", "http://127.0.0.1:1/country.mmdb", 1)), nil, true)
 	if err == nil || !strings.Contains(err.Error(), "geodata-mode") {
 		t.Fatalf("Apply = %v; want a refusal before the parse", err)
 	}
@@ -100,7 +100,7 @@ func TestSwitchToMMDBMode(t *testing.T) {
 	mmdb := countryMMDB()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(mmdb) }))
 	defer srv.Close()
-	if _, err := Apply(writeProfile(t, dir, strings.Replace(withGeoIP, "%s", srv.URL+"/country.mmdb", 1)), nil); err != nil {
+	if _, err := Apply(writeProfile(t, dir, strings.Replace(withGeoIP, "%s", srv.URL+"/country.mmdb", 1)), nil, true); err != nil {
 		t.Fatalf("Apply with an MMDB reachable: %v", err)
 	}
 	if _, err := os.Stat(mmdbPath); err != nil {
@@ -114,7 +114,7 @@ func switchBack(t *testing.T, dir string) {
 	mmdb := countryMMDB()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(mmdb) }))
 	defer srv.Close()
-	if _, err := Apply(writeProfile(t, dir, "geodata-mode: false\ngeox-url:\n  mmdb: "+srv.URL+"/country.mmdb\n"+goodProfile), nil); err != nil || geodata.GeodataMode() {
+	if _, err := Apply(writeProfile(t, dir, "geodata-mode: false\ngeox-url:\n  mmdb: "+srv.URL+"/country.mmdb\n"+goodProfile), nil, true); err != nil || geodata.GeodataMode() {
 		t.Fatalf("switching back: %v, geodata mode %v", err, geodata.GeodataMode())
 	}
 }
