@@ -9,12 +9,20 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ## [Unreleased]
 
+## [1.19.36-flint.2] — 2026-12-31
+
+The core is still `oviron/mihomo v1.19.36-flint.1`; this is a fix of the
+wrapper. The API and `bridgeABI` (4) are unchanged.
+
 ### Fixed
 
-- A stopped core holds no proxy port (`dns.listen` stays, as before). `stopListener` and `stopTun` closed only the
-  TUN, so the HTTP and SOCKS ports went on serving, and a config set up while
-  the core was stopped opened them. They now open with `startListener`,
-  `startTUN` or `quickSetup`, and close with the stop.
+- A stopped core holds no proxy port. `stopListener` and `stopTun` closed only
+  the TUN, so the HTTP and SOCKS ports went on serving, and a config set up
+  while the core was stopped opened them. They now open with `startListener`,
+  `startTUN` or `quickSetup`, and close with the stop. `dns.listen` stays open
+  as long as a config is in force, as before.
+- A stop during a `quickSetup` whose config is then refused no longer leaves
+  the core marked as running.
 - An action that is no JSON is answered with the usual reply (`code` -1 and the
   reason) instead of bare text, and its callback is released.
 
