@@ -79,26 +79,34 @@ gh run list --limit 3
 $EDITOR CHANGELOG.md
 
 # Tag and push:
-git tag v0.X.Y
-git push origin v0.X.Y
+git tag v<mihomo>-flint.<n>
+git push origin v<mihomo>-flint.<n>
 
 # Watch CI:
 gh run watch
 ```
 
-## How upstream bumps are handled
+## How a new mihomo comes in
 
-When mihomo cuts a new tag:
+The core is [oviron/mihomo](https://github.com/oviron/mihomo), upstream mihomo
+with our fixes. `go.mod` requires the upstream module and replaces it, and
+`metacubex/utls` with it: a replace in a dependency does not reach this module.
+When oviron/mihomo cuts a new tag:
 
 1. Update `go.mod` and rebuild:
 
    ```sh
    cd src/main/jni/core
-   go get github.com/metacubex/mihomo@vNEW
+   go mod edit -require=github.com/metacubex/mihomo@vUPSTREAM \
+     -replace=github.com/metacubex/mihomo=github.com/oviron/mihomo@vUPSTREAM-flint.N
+   # the uTLS of that tag: go mod edit -json there, "Replace"
    go mod tidy
    cd ../../../..
    ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108 ./build-native.sh
    ```
+
+   The library is tagged like the core it embeds, `v<mihomo>-flint.<n>`, with a
+   number of its own: a change of the library alone raises it as well.
 
 2. If `go build` fails — mihomo broke our bridge. Read the compile error,
    patch `src/main/jni/core/lib.go` (most cases are renamed mihomo internals
@@ -117,7 +125,7 @@ When mihomo cuts a new tag:
 
 4. Commit, update `CHANGELOG.md`, tag, push.
 
-mihomo cuts ≈1.5 tags per month; ~80% are additive (no work), ~15% need only a
+Upstream cuts ≈1.5 tags per month; ~80% are additive (no work), ~15% need only a
 `go.mod` bump, ~5% break the bridge and require a one-or-two line patch.
 
 ## Profile-guided optimization
@@ -200,9 +208,9 @@ To rotate or provision for a fork before cutting a release tag:
 checking the attestation from that repository. For a published release:
 
 ```sh
-gh workflow run sign-concord.yml -R oviron/libmihomo-android -f tag=vX.Y.Z-oviron.N
+gh workflow run sign-concord.yml -R oviron/libmihomo-android -f tag=vX.Y.Z-flint.N
 gh run download <run id> -R oviron/libmihomo-android -n signatures -D signatures
-gh release upload vX.Y.Z-oviron.N signatures/* -R oviron/concord
+gh release upload vX.Y.Z-flint.N signatures/* -R oviron/concord
 ```
 
 ## Verifying releases at build time
@@ -210,7 +218,7 @@ gh release upload vX.Y.Z-oviron.N signatures/* -R oviron/concord
 Recommended consumer-side pattern (`build.gradle.kts`):
 
 ```kotlin
-val mihomoVersion = "0.1.0"
+val mihomoVersion = "1.19.36-flint.1"
 val mihomoSha = "<paste from libmihomo-android-vX.Y.Z.aar.sha256>"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 

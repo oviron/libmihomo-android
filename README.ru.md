@@ -16,7 +16,7 @@
 
 <p>
   <a href="#состав-релиза-и-проверка">Релизы и проверка</a> ·
-  <a href="#варианты-ядра">Варианты ядра</a> ·
+  <a href="#ядро">Ядро</a> ·
   <a href="#интеграция">Интеграция</a> ·
   <a href="#справочник-api">API</a> ·
   <a href="#сборка-из-исходников">Сборка</a> ·
@@ -33,30 +33,32 @@ Kotlin-фасад (`Clash`) даёт компактный типизирован
 
 **Зачем создан репозиторий:** в ClashMetaForAndroid cgo-мост встроен прямо в APK, `libclash-vpn-service` у KaringX закрыт ([issue #350](https://github.com/KaringX/karing/issues/350)), а [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) оборачивает v2ray, а не mihomo. Библиотека выделена из [oviron/flint-android](https://github.com/oviron/flint-android) (ранее форка FlClash), чтобы любой открытый Android-клиент мог использовать один подписанный `.aar`.
 
-## Варианты ядра
+## Ядро
 
-- **Стабильные релизы (`v0.3.x`, ветка `main`):** собираются на чистом апстриме **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**.
-- **Опциональные пререлизы (`v0.3.x-compat.N` и `v0.3.x-full.N`):** временно включают слои `compat` и `full` из **[oviron/mihomo](https://github.com/oviron/mihomo)** (актуальные TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22), пока апстрим не догонит эти изменения. В [Flint для Android](https://github.com/oviron/flint-android/blob/main/README.ru.md) их можно переключать прямо в настройках без пересборки APK.
+В каждом релизе — **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)**: релиз [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo), к которому добавлены отпечатки свежих браузеров (Firefox 158, Chrome 155) и исправления совместимости с серверами Xray-core 26.12.22; каждое описано в [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). Профиль для обычной mihomo работает без изменений.
+
+Тег релиза — `v<mihomo>-flint.<n>`: версия mihomo у апстрима, затем номер нашей сборки на ней.
 
 ## Состав релиза и проверка
 
-К каждому тегу `v*` в GitHub Releases прикладываются 4 файла:
+К каждому тегу `v*` в GitHub Releases прикладываются 5 файлов:
 
 | Файл | Назначение |
 | :--- | :--- |
-| `libmihomo-android-vX.Y.Z.aar` | Библиотека для 3 ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) + Kotlin-фасад |
-| `libmihomo-android-vX.Y.Z.aar.sha256` | Контрольная сумма SHA-256 |
-| `libmihomo-android-vX.Y.Z.aar.asc` | Отделённая GPG-подпись |
-| `libmihomo-android-vX.Y.Z.metadata.json` | Манифест: версия mihomo, `bridgeABI`, список ABI, SHA-256 |
+| `libmihomo-android-<tag>.aar` | Библиотека для 3 ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) + Kotlin-фасад |
+| `libmihomo-android-<tag>.aar.sha256` | Контрольная сумма SHA-256 |
+| `libmihomo-android-<tag>.aar.sig` | Гибридная подпись Ed25519 + ML-DSA-65 |
+| `libmihomo-android-<tag>.aar.asc` | Отделённая GPG-подпись |
+| `libmihomo-android-<tag>.metadata.json` | Манифест: версия mihomo, `bridgeABI`, список ABI, SHA-256 |
 
 Проверка перед подключением:
 
 ```sh
-sha256sum -c libmihomo-android-vX.Y.Z.aar.sha256
+sha256sum -c libmihomo-android-<tag>.aar.sha256
 
 # Одноразово: импорт публичного ключа из репозитория
 gpg --import oviron-signing.pub.asc
-gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
+gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 # Ожидается: Good signature from "oviron <awdonkin@gmail.com>"
 ```
 
@@ -113,10 +115,9 @@ export ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android-клиент"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM -. "стабильные: апстрим" .-> UP["MetaCubeX/mihomo"]
-  LM -. "сборки compat/full" .-> MH["<b>oviron/mihomo</b><br/>временные патчи"]
+  LM --> MH["<b>oviron/mihomo</b><br/>временные патчи"]
   MH --> UT["<b>oviron/utls</b><br/>временные патчи"]
-  MH -. "ребейз на теги" .-> UP
+  MH -. "ребейз на теги" .-> UP["MetaCubeX/mihomo"]
 ```
 
 | Репозиторий | Роль | Статус |
@@ -124,7 +125,7 @@ flowchart LR
 | **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)** | Нативный десктопный клиент (macOS AppKit, Windows WPF, Linux GTK 4) | Самостоятельный продукт |
 | **[oviron/flint-android](https://github.com/oviron/flint-android/blob/main/README.ru.md)** | Android-клиент (Flutter + Kotlin Material 3) | Самостоятельный продукт |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх mihomo | Самостоятельная библиотека |
-| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Слои патчей поверх `MetaCubeX/mihomo` (`utls` / `compat` / `full`) | Временный форк до апстрима |
+| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Патчи поверх `MetaCubeX/mihomo` | Временный форк до апстрима |
 | **[oviron/utls](https://github.com/oviron/utls/blob/oviron/README.ru.md)** | Firefox 158, Chrome 155, фикс P-256 key share и zstd CVE | Временный форк до апстрима |
 
 ## Лицензия и безопасность

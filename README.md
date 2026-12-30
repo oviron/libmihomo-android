@@ -16,7 +16,7 @@
 
 <p>
   <a href="#whats-in-each-release">Releases &amp; Verification</a> ·
-  <a href="#core-flavors">Core Flavors</a> ·
+  <a href="#core">Core</a> ·
   <a href="#integration">Integration</a> ·
   <a href="#api-reference">API</a> ·
   <a href="#building-from-source">Build</a> ·
@@ -33,10 +33,11 @@ The Kotlin facade exposes a small, typed API around mihomo's Go `//export` bound
 
 **Why this repo exists:** ClashMetaForAndroid uses an in-tree cgo bridge consumed only by its own APK, KaringX's `libclash-vpn-service` is closed-source ([issue #350](https://github.com/KaringX/karing/issues/350)), and [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) wraps v2ray rather than mihomo. This library was extracted from [oviron/flint-android](https://github.com/oviron/flint-android) (originally forked from FlClash) so any GPL-3.0 Android client can consume the same signed `.aar`.
 
-## Core Flavors
+## Core
 
-- **Stable releases (`v0.3.x`, `main` branch):** embed clean upstream **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**.
-- **Optional prereleases (`v0.3.x-compat.N` and `v0.3.x-full.N`):** temporarily embed the `compat` and `full` layers of **[oviron/mihomo](https://github.com/oviron/mihomo)** (current browser TLS fingerprints and Xray-core 26.12.22 interoperability) while upstream catches up. In [Flint for Android](https://github.com/oviron/flint-android), these can be swapped at runtime without rebuilding the APK.
+Each release embeds **[oviron/mihomo](https://github.com/oviron/mihomo)**: a release of [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) plus current browser TLS fingerprints (Firefox 158, Chrome 155) and fixes of interoperability with Xray-core 26.12.22 servers, each of them described in its [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). A profile written for upstream mihomo works unchanged.
+
+A release is tagged `v<mihomo>-flint.<n>`: the upstream version of mihomo, then our build on it.
 
 ## What's in each release
 
@@ -44,33 +45,34 @@ Each `v*` tag attaches five files to its GitHub Release:
 
 | File | Description |
 | :--- | :--- |
-| `libmihomo-android-vX.Y.Z.aar` | Android library, all three ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) plus the Kotlin facade |
-| `libmihomo-android-vX.Y.Z.aar.sha256` | SHA-256 checksum |
-| `libmihomo-android-vX.Y.Z.aar.sig` | Hybrid Ed25519 + ML-DSA-65 (FIPS 204) detached signature |
-| `libmihomo-android-vX.Y.Z.aar.asc` | GPG detached signature (kept for transition compatibility) |
-| `libmihomo-android-vX.Y.Z.metadata.json` | Machine-readable manifest: bundled mihomo version, `bridgeABI`, ABIs, AAR SHA-256 |
+| `libmihomo-android-<tag>.aar` | Android library, all three ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) plus the Kotlin facade |
+| `libmihomo-android-<tag>.aar.sha256` | SHA-256 checksum |
+| `libmihomo-android-<tag>.aar.sig` | Hybrid Ed25519 + ML-DSA-65 (FIPS 204) detached signature |
+| `libmihomo-android-<tag>.aar.asc` | GPG detached signature (kept for transition compatibility) |
+| `libmihomo-android-<tag>.metadata.json` | Machine-readable manifest: bundled mihomo version, `bridgeABI`, ABIs, AAR SHA-256 |
 
 Verify before consuming:
 
 ```sh
-sha256sum -c libmihomo-android-vX.Y.Z.aar.sha256
+sha256sum -c libmihomo-android-<tag>.aar.sha256
 
 # Hybrid post-quantum signature (Ed25519 + ML-DSA-65; requires Go 1.27+)
-(cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-vX.Y.Z.aar)
+(cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-<tag>.aar)
 
 # OpenPGP signature (transition compatibility; one-time key import)
 gpg --import oviron-signing.pub.asc
-gpg --verify libmihomo-android-vX.Y.Z.aar.asc libmihomo-android-vX.Y.Z.aar
+gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 # Expected: Good signature from "oviron <awdonkin@gmail.com>"
 ```
 
 Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 5033`. Cross-check against the maintainer's GitHub profile (`https://github.com/oviron`) or `keys.openpgp.org` before trusting it.
 
 <details>
-<summary><b>Version matrix (v0.1.2 – v0.3.23)</b></summary>
+<summary><b>Version matrix</b></summary>
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
+| `v1.19.36-flint.1` | `v1.19.36-flint.1` | 4 |
 | `v0.3.23` | `v1.19.36` | 4 |
 | `v0.3.22` – `v0.3.21` | `v1.19.35` | 4 |
 | `v0.3.20` – `v0.3.17` | `v1.19.34` | 4 |
@@ -87,6 +89,8 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 | `v0.1.4` | `v1.19.26` | 1 |
 | `v0.1.3` | `v1.19.25` | 1 |
 | `v0.1.2` | `v1.19.24` | 1 |
+
+Up to `v0.3.23` the wrapper had versions of its own and embedded upstream mihomo. Its prereleases `v0.3.x-compat.N` and `v0.3.x-full.N` embedded two builds of oviron/mihomo; `compat` is what every release embeds now, `full` ended with `v0.3.23-full.3`.
 
 </details>
 
@@ -113,7 +117,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "0.3.23"
+val mihomoVersion = "1.19.36-flint.1"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -245,7 +249,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> While the wrapper is below `v1.0.0`, treat the API surface as evolving: pin an exact tag (`v0.3.23`, not `v0.+`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> The version follows mihomo, not the API of the wrapper: pin an exact tag (`v1.19.36-flint.1`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
@@ -268,10 +272,9 @@ See [MAINTENANCE.md](MAINTENANCE.md) for the release pipeline, GPG key rotation,
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android app"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM -. "stable: upstream" .-> UP["MetaCubeX/mihomo"]
-  LM -. "compat/full builds" .-> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
+  LM --> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
   MH --> UT["<b>oviron/utls</b><br/>temporary patchset"]
-  MH -. "rebased onto" .-> UP
+  MH -. "rebased onto" .-> UP["MetaCubeX/mihomo"]
 ```
 
 | Repository | Role | Lifecycle |
@@ -279,7 +282,7 @@ flowchart LR
 | **[oviron/flint](https://github.com/oviron/flint)** | Native desktop client (macOS AppKit, Windows WPF, Linux GTK 4) | Standalone app |
 | **[oviron/flint-android](https://github.com/oviron/flint-android)** | Android client (Flutter + Kotlin Material 3) | Standalone app |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)** | Standalone Android JNI `.aar` library wrapping mihomo | Standalone library |
-| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Layered patchset on `MetaCubeX/mihomo` (`utls` / `compat` / `full`) | Temporary upstream bridge |
+| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Patchset on `MetaCubeX/mihomo` | Temporary upstream bridge |
 | **[oviron/utls](https://github.com/oviron/utls)** | Firefox 158, Chrome 155, P-256 key-share & zstd CVE fixes | Temporary upstream bridge |
 
 ## License & Security
