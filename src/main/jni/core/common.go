@@ -160,16 +160,19 @@ func patchGeneral(params *UpdateParams) {
 // config instead would route a running tunnel DIRECT. A numbered config no
 // newer than what runs, or below the fence, is refused before it is read.
 // A stopped core opens the config's ports when it is started.
-func applyConfig(params *SetupParams) error {
+func applyConfig(params *SetupParams, start bool) error {
 	runLock.Lock()
 	defer runLock.Unlock()
 	err := configGen.Apply(params.Generation, func() error {
 		configPath := filepath.Join(C.Path.HomeDir(), configFileName)
-		profile, err := configload.Apply(configPath, params.SelectedMap, isRunning.Load())
+		profile, err := configload.Apply(configPath, params.SelectedMap, start || isRunning.Load())
 		if err != nil {
 			return err
 		}
 		currentConfig = profile.Config
+		if start {
+			isRunning.Store(true)
+		}
 		geoInUse = profile.Geo
 		publishProxyGroupOrder(profile.GroupOrder, profile.GroupExpected)
 		startGeoUpdater()

@@ -1,6 +1,7 @@
-// Package inbounds opens and closes every port a config asks for: a stopped
-// core serves nobody, and mihomo itself closes only the TUN
-// (listener.Cleanup). Callers serialize it with every other change of the
+// Package inbounds opens and closes every port a config serves a proxy on: a
+// stopped core serves nobody, and mihomo itself closes only the TUN
+// (listener.Cleanup). dns.listen is no such port: the resolver answers on it
+// as long as a config is in force, in Concord too. Callers serialize it with every other change of the
 // running config.
 package inbounds
 

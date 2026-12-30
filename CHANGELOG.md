@@ -11,7 +11,7 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ### Fixed
 
-- A stopped core holds no port. `stopListener` and `stopTun` closed only the
+- A stopped core holds no proxy port (`dns.listen` stays, as before). `stopListener` and `stopTun` closed only the
   TUN, so the HTTP and SOCKS ports went on serving, and a config set up while
   the core was stopped opened them. They now open with `startListener`,
   `startTUN` or `quickSetup`, and close with the stop.

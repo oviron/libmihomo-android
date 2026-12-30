@@ -293,15 +293,7 @@ func quickSetup(callback unsafe.Pointer, initParamsChar *C.char, setupParamsChar
 			invokeResult(callback, "init failed")
 			return
 		}
-		// updateListeners inside applyConfig gates on isRunning, so set it
-		// before handleSetupConfig. On failure the running config, if any,
-		// still runs, so restore what it was rather than stop the listeners.
-		wasRunning := isRunning.Swap(true)
-		message := handleSetupConfig([]byte(setupParamsString))
-		if message != "" {
-			isRunning.Store(wasRunning)
-		}
-		invokeResult(callback, message)
+		invokeResult(callback, handleSetupConfig([]byte(setupParamsString), true))
 	}()
 }
 
