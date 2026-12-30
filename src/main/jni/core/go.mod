@@ -149,3 +149,10 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.10.0 // indirect
 )
+
+// Upstream mihomo with current browser fingerprints and the fixes for
+// Xray-core servers.
+replace github.com/metacubex/mihomo => github.com/oviron/mihomo v1.19.36-flint.1
+
+// The uTLS of oviron/mihomo: a replace in a dependency does not reach this module.
+replace github.com/metacubex/utls => github.com/oviron/utls v1.9.0-oviron.6

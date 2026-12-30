@@ -72,7 +72,7 @@ jobs:
 
       - name: Write metadata.json (bundled core version + bridgeABI)
         run: |
-          CORE=$(cd src/main/jni/core && go list -m -f '{{.Version}}' github.com/metacubex/mihomo)
+          CORE=$(cd src/main/jni/core && go list -m -f '{{.Replace.Version}}' github.com/metacubex/mihomo)
           ABI=$(grep -oE 'EXPECTED_BRIDGE_ABI: Int = [0-9]+' \
             src/main/kotlin/io/github/oviron/libmihomo/Clash.kt | grep -oE '[0-9]+$')
           AAR="libmihomo-android-${{ github.ref_name }}.aar"
@@ -138,13 +138,9 @@ jobs:
         id: detect
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          HAS_HYPHEN=false
-          [[ "$TAG" == *"-"* ]] && HAS_HYPHEN=true
-          if $HAS_HYPHEN; then
-            PRERELEASE=true
-          else
-            PRERELEASE=false
-          fi
+          # v<mihomo>-flint.<n> is a release, any other suffix a prerelease
+          PRERELEASE=true
+          [[ "$TAG" =~ ^v[0-9.]+-flint\.[0-9]+$ ]] && PRERELEASE=false
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
 
