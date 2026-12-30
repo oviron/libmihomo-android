@@ -9,6 +9,19 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ## [Unreleased]
 
+## [1.19.36-flint.3] — 2026-12-31
+
+The core is `oviron/mihomo v1.19.36-flint.2`. The API and `bridgeABI` (4) are
+unchanged.
+
+### Fixed
+
+- VLESS `encryption` with 0-RTT: a ticket the server rejected stays expired
+  when the clock of the device is set back.
+- HTTPUpgrade: `ed` in the path takes precedence over `max-early-data`.
+- The selected node of `select` and `url-test` groups is read and written
+  without a data race.
+
 ## [1.19.36-flint.2] — 2026-12-31
 
 The core is still `oviron/mihomo v1.19.36-flint.1`; this is a fix of the

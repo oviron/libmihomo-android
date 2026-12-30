@@ -218,7 +218,7 @@ gh release upload vX.Y.Z-flint.N signatures/* -R oviron/concord
 Recommended consumer-side pattern (`build.gradle.kts`):
 
 ```kotlin
-val mihomoVersion = "1.19.36-flint.2"
+val mihomoVersion = "1.19.36-flint.3"
 val mihomoSha = "<paste from libmihomo-android-vX.Y.Z.aar.sha256>"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
