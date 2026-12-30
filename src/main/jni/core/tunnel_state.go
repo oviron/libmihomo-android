@@ -10,6 +10,8 @@ import (
 	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
+
+	"github.com/oviron/libmihomo-android/inbounds"
 )
 
 func handleStartListener() bool {
@@ -26,6 +28,7 @@ func handleStopListener() bool {
 	defer runLock.Unlock()
 	isRunning.Store(false)
 	listener.Cleanup()
+	inbounds.Close()
 	resolver.ResetConnection()
 	return true
 }

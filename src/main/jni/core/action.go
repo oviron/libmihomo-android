@@ -168,7 +168,7 @@ func handleAction(action *Action, result ActionResult) {
 		if !ok {
 			return
 		}
-		result.success(handleSetupConfig([]byte(s)))
+		result.success(handleSetupConfig([]byte(s), false))
 		return
 	case getConfigSummaryMethod:
 		path, ok := parseStringData(action.Data, &result)

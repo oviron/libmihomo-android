@@ -85,7 +85,9 @@ func staleSetup(setupParams string) string {
 	return ""
 }
 
-func handleSetupConfig(bytes []byte) string {
+// handleSetupConfig applies config.yaml. With start the core runs once it
+// took the config, as after startListener; refused, it is as it was.
+func handleSetupConfig(bytes []byte, start bool) string {
 	if !isInit.Load() {
 		return "not initialized"
 	}
@@ -94,7 +96,7 @@ func handleSetupConfig(bytes []byte) string {
 		log.Errorln("setupConfig: unmarshal error: %v", err)
 		return err.Error()
 	}
-	if err := applyConfig(params); err != nil {
+	if err := applyConfig(params, start); err != nil {
 		return err.Error()
 	}
 	return ""
