@@ -66,7 +66,9 @@ Tags matching `v*` trigger the `release.yml` workflow:
 5. Renames the artifact to `libmihomo-android-<tag>.aar`, generates SHA-256.
 6. GPG-signs the `.aar` (`.aar.asc`) and hybrid-signs it with Ed25519 +
    ML-DSA-65 (`.aar.sig` via `tools/sign-aar` and `oviron-signing-hybrid.pub`).
-7. Creates a GitHub Release with five files attached (`.aar`, `.aar.sha256`,
+7. Runs Flint's contract of the cores on an emulator with that `.aar`
+   (`core-contract.yaml` in oviron/flint-android); a red one stops the release.
+8. Creates a GitHub Release with five files attached (`.aar`, `.aar.sha256`,
    `.aar.asc`, `.aar.sig`, `.metadata.json`).
 
 Cut a release manually:
