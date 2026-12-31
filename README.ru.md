@@ -35,7 +35,7 @@ Kotlin-фасад (`Clash`) даёт компактный типизирован
 
 ## Ядро
 
-В каждом релизе — **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)**: релиз [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo), к которому добавлены отпечатки свежих браузеров (Firefox 158, Chrome 155) и исправления совместимости с серверами Xray-core 26.12.22; каждое описано в [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). Профиль для обычной mihomo работает без изменений.
+В каждом релизе — **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)**: релиз [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo), к которому добавлены отпечатки свежих браузеров (Firefox 158, Chrome 155) и исправления совместимости с серверами Xray-core 26.12.31; каждое описано в [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). Профиль для обычной mihomo работает без изменений.
 
 Тег релиза — `v<mihomo>-flint.<n>`: версия mihomo у апстрима, затем номер нашей сборки на ней.
 

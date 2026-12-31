@@ -9,6 +9,17 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ## [Unreleased]
 
+## [1.19.36-flint.4] — 2026-12-31
+
+The core is `oviron/mihomo v1.19.36-flint.4`, tested against Xray-core
+26.12.31. The API and `bridgeABI` (4) are unchanged.
+
+### Fixed
+
+- XHTTP with the `client-fingerprint` of Firefox or Safari: the default
+  `User-Agent` and the headers next to it are of that browser. They were of
+  Chrome and did not match the ClientHello.
+
 ## [1.19.36-flint.3] — 2026-12-31
 
 The core is `oviron/mihomo v1.19.36-flint.3`. The API and `bridgeABI` (4) are

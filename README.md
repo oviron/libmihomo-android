@@ -35,7 +35,7 @@ The Kotlin facade exposes a small, typed API around mihomo's Go `//export` bound
 
 ## Core
 
-Each release embeds **[oviron/mihomo](https://github.com/oviron/mihomo)**: a release of [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) plus current browser TLS fingerprints (Firefox 158, Chrome 155) and fixes of interoperability with Xray-core 26.12.22 servers, each of them described in its [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). A profile written for upstream mihomo works unchanged.
+Each release embeds **[oviron/mihomo](https://github.com/oviron/mihomo)**: a release of [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) plus current browser TLS fingerprints (Firefox 158, Chrome 155) and fixes of interoperability with Xray-core 26.12.31 servers, each of them described in its [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). A profile written for upstream mihomo works unchanged.
 
 A release is tagged `v<mihomo>-flint.<n>`: the upstream version of mihomo, then our build on it.
 
@@ -72,6 +72,7 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
+| `v1.19.36-flint.4` | `v1.19.36-flint.4` | 4 |
 | `v1.19.36-flint.3` | `v1.19.36-flint.3` | 4 |
 | `v1.19.36-flint.2` | `v1.19.36-flint.1` | 4 |
 | `v1.19.36-flint.1` | `v1.19.36-flint.1` | 4 |
@@ -119,7 +120,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "1.19.36-flint.3"
+val mihomoVersion = "1.19.36-flint.4"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -251,7 +252,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> The version follows mihomo, not the API of the wrapper: pin an exact tag (`v1.19.36-flint.3`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> The version follows mihomo, not the API of the wrapper: pin an exact tag (`v1.19.36-flint.4`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 
