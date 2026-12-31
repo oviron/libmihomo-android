@@ -16,7 +16,7 @@ godebug (
 require (
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/gofrs/uuid/v5 v5.5.1
-	github.com/metacubex/http v0.1.8
+	github.com/metacubex/http v0.2.0
 	github.com/metacubex/mihomo v1.19.36
 	github.com/miekg/dns v1.1.74
 	github.com/oschwald/maxminddb-golang v1.13.1
@@ -110,6 +110,7 @@ require (
 	github.com/metacubex/utls v1.9.0-alpha.1 // indirect
 	github.com/metacubex/wazero v0.0.0-20261217195645-b15c98c172b5 // indirect
 	github.com/metacubex/wireguard-go v0.0.0-20250820062549-a6cecdd7f57f // indirect
+	github.com/metacubex/x-text v0.1.0 // indirect
 	github.com/metacubex/yamux v0.0.0-20250918083631-dd5f17c0be49 // indirect
 	github.com/metacubex/zerotier-go v0.0.0-20260813124750-13fa6f45da5f // indirect
 	github.com/mitchellh/go-ps v1.0.0 // indirect
