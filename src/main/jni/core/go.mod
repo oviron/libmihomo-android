@@ -1,4 +1,4 @@
-module github.com/oviron/libmihomo-android
+module github.com/flint-proxy/libmihomo-android
 
 go 1.26.0
 
@@ -152,7 +152,7 @@ require (
 
 // Upstream mihomo with current browser fingerprints and the fixes for
 // Xray-core servers.
-replace github.com/metacubex/mihomo => github.com/oviron/mihomo v1.19.36-flint.4
+replace github.com/metacubex/mihomo => github.com/flint-proxy/mihomo v1.19.36-flint.4
 
-// The uTLS of oviron/mihomo: a replace in a dependency does not reach this module.
-replace github.com/metacubex/utls => github.com/oviron/utls v1.9.0-oviron.6
+// The uTLS of flint-proxy/mihomo: a replace in a dependency does not reach this module.
+replace github.com/metacubex/utls => github.com/flint-proxy/utls v1.9.0-oviron.6

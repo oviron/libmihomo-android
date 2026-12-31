@@ -25,9 +25,9 @@ import (
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/mihomo/log"
-	"github.com/oviron/libmihomo-android/platform"
-	"github.com/oviron/libmihomo-android/reply"
-	t "github.com/oviron/libmihomo-android/tun"
+	"github.com/flint-proxy/libmihomo-android/platform"
+	"github.com/flint-proxy/libmihomo-android/reply"
+	t "github.com/flint-proxy/libmihomo-android/tun"
 	"golang.org/x/sync/semaphore"
 )
 

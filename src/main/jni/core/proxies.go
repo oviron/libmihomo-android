@@ -14,7 +14,7 @@ import (
 	"github.com/metacubex/mihomo/component/profile/cachefile"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
-	"github.com/oviron/libmihomo-android/selection"
+	"github.com/flint-proxy/libmihomo-android/selection"
 	"golang.org/x/sync/semaphore"
 )
 

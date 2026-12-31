@@ -9,9 +9,9 @@ import (
 
 	"github.com/metacubex/mihomo/log"
 
-	"github.com/oviron/libmihomo-android/connpage"
-	"github.com/oviron/libmihomo-android/filtercheck"
-	"github.com/oviron/libmihomo-android/reply"
+	"github.com/flint-proxy/libmihomo-android/connpage"
+	"github.com/flint-proxy/libmihomo-android/filtercheck"
+	"github.com/flint-proxy/libmihomo-android/reply"
 )
 
 type Action struct {

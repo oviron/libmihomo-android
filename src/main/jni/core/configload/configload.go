@@ -13,8 +13,8 @@ import (
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
 
-	"github.com/oviron/libmihomo-android/geodb"
-	"github.com/oviron/libmihomo-android/inbounds"
+	"github.com/flint-proxy/libmihomo-android/geodb"
+	"github.com/flint-proxy/libmihomo-android/inbounds"
 )
 
 // Profile is a parsed config ready to apply, with what parsing loses: the

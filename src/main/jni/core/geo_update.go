@@ -12,7 +12,7 @@ import (
 	"github.com/metacubex/mihomo/component/updater"
 	"github.com/metacubex/mihomo/log"
 
-	"github.com/oviron/libmihomo-android/geodb"
+	"github.com/flint-proxy/libmihomo-android/geodb"
 )
 
 var geoUpdaterOnce sync.Once

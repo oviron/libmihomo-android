@@ -13,7 +13,7 @@ import (
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
 
-	"github.com/oviron/libmihomo-android/inbounds"
+	"github.com/flint-proxy/libmihomo-android/inbounds"
 )
 
 // The live tunnel these tests apply to is mihomo's process-wide one, so

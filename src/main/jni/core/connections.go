@@ -10,7 +10,7 @@ import (
 
 	"github.com/metacubex/mihomo/tunnel/statistic"
 
-	"github.com/oviron/libmihomo-android/connpage"
+	"github.com/flint-proxy/libmihomo-android/connpage"
 )
 
 const connectionsTickInterval = time.Second

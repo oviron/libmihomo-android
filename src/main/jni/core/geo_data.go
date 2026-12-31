@@ -8,7 +8,7 @@ import (
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 
-	"github.com/oviron/libmihomo-android/geodb"
+	"github.com/flint-proxy/libmihomo-android/geodb"
 )
 
 // These handlers run inside the per-action goroutine spawned by invokeAction
