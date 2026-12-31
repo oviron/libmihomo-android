@@ -206,13 +206,13 @@ To rotate or provision for a fork before cutting a release tag:
 
 ### Signing libconcord-android
 
-`oviron/concord` has no keys: `sign-concord.yml` here signs its `.aar` after
+`oviron/libconcord-android` has no keys: `sign-concord.yml` here signs its `.aar` after
 checking the attestation from that repository. For a published release:
 
 ```sh
 gh workflow run sign-concord.yml -R oviron/libmihomo-android -f tag=vX.Y.Z-flint.N
 gh run download <run id> -R oviron/libmihomo-android -n signatures -D signatures
-gh release upload vX.Y.Z-flint.N signatures/* -R oviron/concord
+gh release upload vX.Y.Z-flint.N signatures/* -R oviron/libconcord-android
 ```
 
 ## Verifying releases at build time

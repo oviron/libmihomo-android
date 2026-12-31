@@ -1,14 +1,15 @@
 name: sign-concord
 
-# Signs the .aar of an oviron/concord release with the keys the libmihomo .aar
-# is signed with, which the consumer pins for both. The keys stay in this
-# repository: concord merges its upstream's code and has none. The signatures
-# are left as an artifact, to be uploaded to that release.
+# Signs the .aar of an oviron/libconcord-android release with the keys the
+# libmihomo .aar is signed with, which the consumer pins for both. The keys
+# stay in this repository: libconcord-android builds a core that merges its
+# upstream's code, and has none. The signatures are left as an artifact, to be
+# uploaded to that release.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release of oviron/concord, vX.Y.Z-flint.N
+        description: Release of oviron/libconcord-android, vX.Y.Z-flint.N
         type: string
         required: true
 
@@ -42,10 +43,10 @@ jobs:
             echo "::error::$TAG is not vX.Y.Z-flint.N"; exit 1
           fi
           AAR="libconcord-android-$TAG.aar"
-          gh release download "$TAG" -R oviron/concord -p "$AAR" -p SHA256SUMS -D dist
+          gh release download "$TAG" -R oviron/libconcord-android -p "$AAR" -p SHA256SUMS -D dist
           (cd dist && sha256sum --strict -c SHA256SUMS && rm SHA256SUMS)
-          gh attestation verify "dist/$AAR" -R oviron/concord \
-            --signer-workflow oviron/concord/.github/workflows/android-release.yaml \
+          gh attestation verify "dist/$AAR" -R oviron/libconcord-android \
+            --signer-workflow oviron/libconcord-android/.github/workflows/release.yml \
             --source-ref "refs/tags/$TAG"
 
       - name: Build the signer
