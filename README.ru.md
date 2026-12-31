@@ -56,6 +56,9 @@ Kotlin-фасад (`Clash`) даёт компактный типизирован
 ```sh
 sha256sum -c libmihomo-android-<tag>.aar.sha256
 
+# Гибридная постквантовая подпись (Ed25519 + ML-DSA-65; нужен Go 1.27+)
+(cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-<tag>.aar)
+
 # Одноразово: импорт публичного ключа из репозитория
 gpg --import oviron-signing.pub.asc
 gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
@@ -66,8 +69,8 @@ gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 
 ## Что внутри `.aar` и требования
 
-- **`libclash.so`** — Go-ядро mihomo (`-buildmode=c-shared`, ~40 МБ на ABI, `DT_SONAME libclash.so`).
-- **`libmihomo-jni.so`** — тонкая C++ JNI-прослойка (~14 КБ на ABI).
+- **`libclash.so`** — Go-ядро mihomo (`-buildmode=c-shared`, 46–52 МБ в зависимости от ABI, `DT_SONAME libclash.so`).
+- **`libmihomo-jni.so`** — тонкая C++ JNI-прослойка (9–14 КБ на ABI).
 - **`classes.jar`** — `Clash`, `TunInterface`, `InvokeInterface`.
 - **Требования:** `minSdk 21`, AGP 8.5.1+ (библиотеки собраны NDK 28 с выравниванием страниц 16 КБ для Android 15+), Kotlin 2.2+, ABI `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 
@@ -83,7 +86,7 @@ gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 | `isLoaded(): Boolean` | `true`, если `load` завершился успешно. |
 | `assertReady()` | Бросает `IllegalStateException`, если библиотека не загружена. |
 | `bridgeABI(): Int` | Версия нативного ABI-контракта (`EXPECTED_BRIDGE_ABI`). |
-| `invokeAction(data, cb)` | Выполняет JSON-действие ядра (`src/main/jni/core/action.go`, ~30 методов). |
+| `invokeAction(data, cb)` | Выполняет JSON-действие ядра (`src/main/jni/core/action.go`, ~50 методов). |
 | `quickSetup(initJson, setupJson, cb)` | Инициализация mihomo и применение профиля за один вызов. |
 | `startTUN(fd, cb, device, stack, address, dns, mtu): String?` | Запускает TUN на переданном `detachFd()` (библиотека берёт владение fd). Возвращает null, если TUN работает, иначе причину отказа (например, конфиг ещё не применён); fd тогда закрыт. |
 | `stopTun()` | Останавливает TUN и закрывает fd (идемпотентно). |

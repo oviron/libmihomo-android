@@ -53,7 +53,7 @@ oviron-signing.pub.asc       # Maintainer GPG public key
 ```
 
 The Go module path is `github.com/flint-proxy/libmihomo-android`; internal packages
-(`platform`, `tun`) live as subdirectories of `src/main/jni/core/`.
+live as subdirectories of `src/main/jni/core/`.
 
 ## How a release is made
 
@@ -62,7 +62,7 @@ Tags matching `v*` trigger the `release.yml` workflow:
 1. Checks out the repo (no submodules — mihomo is pulled via `go.mod`).
 2. Installs Go, JDK, NDK (with cache).
 3. Runs `./build-native.sh` — produces `libclash.so` for all three ABIs.
-4. Runs `./gradlew :assembleRelease` — packages the `.aar` (bundled stub + 3 `.so`).
+4. Runs `./gradlew :assembleRelease` — packages the `.aar` (the Kotlin facade, `libclash.so` and `libmihomo-jni.so` for each ABI).
 5. Renames the artifact to `libmihomo-android-<tag>.aar`, generates SHA-256.
 6. GPG-signs the `.aar` (`.aar.asc`) and hybrid-signs it with Ed25519 +
    ML-DSA-65 (`.aar.sig` via `tools/sign-aar` and `oviron-signing-hybrid.pub`).
@@ -111,7 +111,7 @@ When flint-proxy/mihomo cuts a new tag:
    number of its own: a change of the library alone raises it as well.
 
 2. If `go build` fails — mihomo broke our bridge. Read the compile error,
-   patch `src/main/jni/core/lib.go` (most cases are renamed mihomo internals
+   patch the file it names in `src/main/jni/core/` (most cases are renamed mihomo internals
    under `dialer`, `tunnel`, `listener/sing_tun`). Bump `bridgeABI` in
    `lib.go` and `EXPECTED_BRIDGE_ABI` in `Clash.kt` if the JNI surface
    itself changed (a signature counts, not only a new or removed export).
@@ -246,8 +246,8 @@ val downloadMihomo = tasks.register("downloadMihomo") {
 ## Reproducibility
 
 A given source tree + the same pinned AGP/Kotlin/Go/NDK toolchain produces
-byte-identical artifacts. Go is compiled with `-ldflags="-w -s"` (no debug
-info, no build IDs derived from time). AGP applies zip epoch normalization
+byte-identical artifacts. Go is compiled with `-trimpath` and
+  `-ldflags="-w -s -buildid="` (no source paths, debug info or build ID). AGP applies zip epoch normalization
 to the `.aar`.
 
 Stronger reproducibility (across NDK patch revisions or different host

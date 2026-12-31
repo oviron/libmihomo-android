@@ -9,7 +9,7 @@
 #
 # Optional:
 #   GO_TAGS — default "with_gvisor,cmfa,no_tailscale,no_easytier,no_fake_tcp" (the release set)
-#   GO_LDFLAGS — default "-w -s"
+#   GO_LDFLAGS — default "-w -s -buildid="
 #   ABIS — space-separated list, default "arm64-v8a armeabi-v7a x86_64"
 
 set -euo pipefail

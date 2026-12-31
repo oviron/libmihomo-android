@@ -1,6 +1,6 @@
 name: sign-concord
 
-# Signs the .aar of an flint-proxy/libconcord-android release with the keys the
+# Signs the .aar of a flint-proxy/libconcord-android release with the keys the
 # libmihomo .aar is signed with, which the consumer pins for both. The keys
 # stay in this repository: libconcord-android builds a core that merges its
 # upstream's code, and has none. The signatures are left as an artifact, to be

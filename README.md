@@ -93,16 +93,14 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 | `v0.1.3` | `v1.19.25` | 1 |
 | `v0.1.2` | `v1.19.24` | 1 |
 
-Up to `v0.3.23` the wrapper had versions of its own and embedded upstream mihomo. Its prereleases `v0.3.x-compat.N` and `v0.3.x-full.N` embedded two builds of flint-proxy/mihomo; `compat` is what every release embeds now, `full` ended with `v0.3.23-full.3`.
-
 </details>
 
 ## What's inside the `.aar`
 
 Two native libraries per ABI plus a small Kotlin facade:
 
-- **`libclash.so`** — mihomo Go binary built with `-buildmode=c-shared` (~40 MB per ABI), exporting the 11 `//export` bridge functions (`DT_SONAME libclash.so`).
-- **`libmihomo-jni.so`** — C++ shim (~14 KB per ABI) translating each `Clash` `external fun` into the matching Go export, with `JNI_OnLoad` wiring callback function pointers.
+- **`libclash.so`** — mihomo Go binary built with `-buildmode=c-shared` (46–52 MB depending on the ABI), exporting the 11 `//export` bridge functions (`DT_SONAME libclash.so`).
+- **`libmihomo-jni.so`** — C++ shim (9–14 KB per ABI) translating each `Clash` `external fun` into the matching Go export, with `JNI_OnLoad` wiring callback function pointers.
 - **`classes.jar`** — `Clash` (singleton facade), `TunInterface` (VPN `protect` + process resolver hooks), `InvokeInterface` (async result callback).
 
 ## Requirements
@@ -116,7 +114,7 @@ Two native libraries per ABI plus a small Kotlin facade:
 
 ### Gradle (file dependency)
 
-Pin an exact release version, download it during build, and add it as a file dependency (see `MAINTENANCE.md` for SHA-256 + GPG verification at build time):
+Pin an exact release version, download it during build, and add it as a file dependency (see `MAINTENANCE.md` for SHA-256 verification at build time):
 
 ```kotlin
 // app/build.gradle.kts
@@ -212,7 +210,7 @@ Clash.stopTun()
 | `isLoaded(): Boolean` | Returns `true` once `load` has succeeded. |
 | `assertReady()` | Throws `IllegalStateException` if `load` failed or was never called. |
 | `bridgeABI(): Int` | Native boundary ABI version; compare against `EXPECTED_BRIDGE_ABI`. |
-| `invokeAction(data, cb)` | Dispatches a JSON action document (`src/main/jni/core/action.go`, ~30 methods). |
+| `invokeAction(data, cb)` | Dispatches a JSON action document (`src/main/jni/core/action.go`, ~50 methods). |
 | `quickSetup(initJson, setupJson, cb)` | One-shot mihomo init + profile apply; empty result string means success. |
 | `startTUN(fd, cb, device, stack, address, dns, mtu): String?` | Starts the TUN listener and takes ownership of detached `fd`. Returns null once it runs, otherwise the reason (for example no config applied yet); `fd` is then closed. |
 | `stopTun()` | Stops the TUN listener and closes its fd. Idempotent. |
@@ -248,7 +246,7 @@ large connection lists with `limit`/`offset` instead. Other replies, such as
 A core that lacks an action answers `code: -1` with
 `data: "unknown method: <method>"`. Every `bridgeABI` 4 core has the actions
 above except `validateFilter` (since v0.3.19), `fenceConfig` and
-`generation` (after v0.3.19); an older core ignores `generation`.
+`generation` (since v0.3.20); an older core ignores `generation`.
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
