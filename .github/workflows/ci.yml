@@ -174,3 +174,20 @@ jobs:
 
       - name: Build .aar
         run: ./gradlew :assembleRelease --no-daemon
+
+      - name: Upload the .aar for the contract tests
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: contract-aar
+          path: build/outputs/aar/libmihomo-android-release.aar
+          retention-days: 3
+
+  # What Flint relies on in a core, on an emulator with the library just built.
+  core-contract:
+    needs: build
+    uses: oviron/flint-android/.github/workflows/core-contract.yaml@main
+    permissions:
+      contents: read
+    with:
+      core: mihomo
+      artifact: contract-aar

@@ -122,8 +122,18 @@ jobs:
             dist/libmihomo-android-*.aar.sig
             dist/libmihomo-android-*.metadata.json
 
-  release:
+  # What Flint relies on in a core, on an emulator with the library just built.
+  core-contract:
     needs: build
+    uses: oviron/flint-android/.github/workflows/core-contract.yaml@main
+    permissions:
+      contents: read
+    with:
+      core: mihomo
+      artifact: libmihomo-android-aar
+
+  release:
+    needs: [build, core-contract]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

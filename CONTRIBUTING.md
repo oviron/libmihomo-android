@@ -51,6 +51,7 @@ Every pull request runs `.github/workflows/ci.yml`:
 2. `kotlin-lint` — runs `detekt` on `src/main/kotlin`
 3. `secrets-scan` — runs `gitleaks` across full git history
 4. `build` — checks `gofmt`, `golangci-lint`, `go test -race`, builds `libclash.so` for all ABIs, verifies JNI exports, and runs `./gradlew :assembleRelease`
+5. `core-contract` — runs the [contract tests of Flint](https://github.com/oviron/flint-android/blob/main/CONTRIBUTING.md#two-cores-one-contract) on an emulator with the library just built; a red one means the change breaks what the app relies on
 
 ## Pull Request Checklist
 
