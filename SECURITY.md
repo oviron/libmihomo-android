@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report vulnerabilities privately through **GitHub Private Security Advisories**:
-https://github.com/oviron/libmihomo-android/security/advisories/new
+https://github.com/flint-proxy/libmihomo-android/security/advisories/new
 
 GitHub Security Advisories provide a private, HTTPS-encrypted channel and
 coordinated disclosure without relying on RSA-4096 PGP email encryption. If you
@@ -18,15 +18,17 @@ cannot access GitHub, contact **awdonkin@gmail.com** with subject prefix
 
 ## Scope
 
-This repository ships a JNI bridge to upstream
-[metacubex/mihomo](https://github.com/MetaCubeX/mihomo). Vulnerabilities in
+This repository ships a JNI bridge to
+[flint-proxy/mihomo](https://github.com/flint-proxy/mihomo). Vulnerabilities in
 the bridge code (`src/main/jni/core/`) and the build pipeline are in scope.
-Issues inside upstream mihomo should be reported to that project directly.
+Report issues inside the core to flint-proxy/mihomo, or to
+[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) if the original has
+them too.
 
 ## Supported versions
 
-Only the latest tagged release is supported. Prerelease tags
-(`v0.X.Y-rc.N`) are not supported.
+Only the latest tagged release is supported. Prereleases
+(any tag other than `v<mihomo>-flint.<n>`) are not supported.
 
 ## Release signing
 

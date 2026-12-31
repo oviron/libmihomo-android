@@ -1,17 +1,17 @@
 <div align="center">
 
-# libmihomo-android
+<a href="https://github.com/flint-proxy"><img src="https://raw.githubusercontent.com/flint-proxy/.github/main/brand/banner-libmihomo-android.jpg" alt="libmihomo-android: ядро mihomo как Android-библиотека" width="100%"></a>
 
 **Самостоятельная Android JNI-библиотека с ядром `mihomo` (`libclash.so`, выравнивание 16 КБ) и Kotlin-фасадом.**
 
 [English](README.md) · **Русский**
 
 <p>
-  <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/github/v/release/oviron/libmihomo-android?include_prereleases&style=flat-square&color=FF6B00&logo=github" alt="Последний релиз"></a>
-  <a href="https://github.com/oviron/libmihomo-android/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/libmihomo-android/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Статус CI"></a>
-  <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/badge/Android-API%2021%2B%20%C2%B7%2016%20KB%20aligned-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 21+ 16 KB aligned"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/releases"><img src="https://img.shields.io/github/v/release/flint-proxy/libmihomo-android?include_prereleases&style=flat-square&color=FF6B00&logo=github" alt="Последний релиз"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/flint-proxy/libmihomo-android/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Статус CI"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/releases"><img src="https://img.shields.io/badge/Android-API%2021%2B%20%C2%B7%2016%20KB%20aligned-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 21+ 16 KB aligned"></a>
   <a href="https://github.com/MetaCubeX/mihomo"><img src="https://img.shields.io/badge/mihomo-v1.19.36-162B3D?style=flat-square" alt="mihomo v1.19.36"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/libmihomo-android?style=flat-square&color=2B6CB0" alt="Лицензия GPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/flint-proxy/libmihomo-android?style=flat-square&color=2B6CB0" alt="Лицензия GPL-3.0"></a>
 </p>
 
 <p>
@@ -31,11 +31,11 @@
 
 Kotlin-фасад (`Clash`) даёт компактный типизированный API поверх Go-экспортов `mihomo` с поддержкой лямбд. Библиотека не навязывает профили, правила маршрутизации или дефолты — это остаётся на стороне приложения.
 
-**Зачем создан репозиторий:** в ClashMetaForAndroid cgo-мост встроен прямо в APK, `libclash-vpn-service` у KaringX закрыт ([issue #350](https://github.com/KaringX/karing/issues/350)), а [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) оборачивает v2ray, а не mihomo. Библиотека выделена из [oviron/flint-android](https://github.com/oviron/flint-android) (ранее форка FlClash), чтобы любой открытый Android-клиент мог использовать один подписанный `.aar`.
+**Зачем создан репозиторий:** в ClashMetaForAndroid cgo-мост встроен прямо в APK, `libclash-vpn-service` у KaringX закрыт ([issue #350](https://github.com/KaringX/karing/issues/350)), а [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) оборачивает v2ray, а не mihomo. Библиотека выделена из [flint-proxy/flint-android](https://github.com/flint-proxy/flint-android) (ранее форка FlClash), чтобы любой открытый Android-клиент мог использовать один подписанный `.aar`.
 
 ## Ядро
 
-В каждом релизе — **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)**: релиз [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo), к которому добавлены отпечатки свежих браузеров (Firefox 158, Chrome 155) и исправления совместимости с серверами Xray-core 26.12.31; каждое описано в [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). Профиль для обычной mihomo работает без изменений.
+В каждом релизе — **[flint-proxy/mihomo](https://github.com/flint-proxy/mihomo/blob/compat/README.ru.md)**: релиз [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo), к которому добавлены отпечатки свежих браузеров (Firefox 158, Chrome 155) и исправления совместимости с серверами Xray-core 26.12.31; каждое описано в [FORK.md](https://github.com/flint-proxy/mihomo/blob/compat/FORK.md). Профиль для обычной mihomo работает без изменений.
 
 Тег релиза — `v<mihomo>-flint.<n>`: версия mihomo у апстрима, затем номер нашей сборки на ней.
 
@@ -56,6 +56,9 @@ Kotlin-фасад (`Clash`) даёт компактный типизирован
 ```sh
 sha256sum -c libmihomo-android-<tag>.aar.sha256
 
+# Гибридная постквантовая подпись (Ed25519 + ML-DSA-65; нужен Go 1.27+)
+(cd tools/sign-aar && go run . -verify -pub ../../oviron-signing-hybrid.pub /path/to/libmihomo-android-<tag>.aar)
+
 # Одноразово: импорт публичного ключа из репозитория
 gpg --import oviron-signing.pub.asc
 gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
@@ -66,14 +69,14 @@ gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 
 ## Что внутри `.aar` и требования
 
-- **`libclash.so`** — Go-ядро mihomo (`-buildmode=c-shared`, ~40 МБ на ABI, `DT_SONAME libclash.so`).
-- **`libmihomo-jni.so`** — тонкая C++ JNI-прослойка (~14 КБ на ABI).
+- **`libclash.so`** — Go-ядро mihomo (`-buildmode=c-shared`, 46–52 МБ в зависимости от ABI, `DT_SONAME libclash.so`).
+- **`libmihomo-jni.so`** — тонкая C++ JNI-прослойка (9–14 КБ на ABI).
 - **`classes.jar`** — `Clash`, `TunInterface`, `InvokeInterface`.
 - **Требования:** `minSdk 21`, AGP 8.5.1+ (библиотеки собраны NDK 28 с выравниванием страниц 16 КБ для Android 15+), Kotlin 2.2+, ABI `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 
 ## Интеграция
 
-Подробные примеры Gradle, Kotlin-вызова `Clash.load` / `quickSetup` / `startTUN` / `stopTun`, модель потоков и матрица версий приведены в [английском README](README.md#integration) и [MAINTENANCE.md](MAINTENANCE.md). Полный боевой пример интеграции — [oviron/flint-android](https://github.com/oviron/flint-android).
+Подробные примеры Gradle, Kotlin-вызова `Clash.load` / `quickSetup` / `startTUN` / `stopTun`, модель потоков и матрица версий приведены в [английском README](README.md#integration) и [MAINTENANCE.md](MAINTENANCE.md). Полный боевой пример интеграции — [flint-proxy/flint-android](https://github.com/flint-proxy/flint-android).
 
 ## Справочник API
 
@@ -83,7 +86,7 @@ gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 | `isLoaded(): Boolean` | `true`, если `load` завершился успешно. |
 | `assertReady()` | Бросает `IllegalStateException`, если библиотека не загружена. |
 | `bridgeABI(): Int` | Версия нативного ABI-контракта (`EXPECTED_BRIDGE_ABI`). |
-| `invokeAction(data, cb)` | Выполняет JSON-действие ядра (`src/main/jni/core/action.go`, ~30 методов). |
+| `invokeAction(data, cb)` | Выполняет JSON-действие ядра (`src/main/jni/core/action.go`, ~50 методов). |
 | `quickSetup(initJson, setupJson, cb)` | Инициализация mihomo и применение профиля за один вызов. |
 | `startTUN(fd, cb, device, stack, address, dns, mtu): String?` | Запускает TUN на переданном `detachFd()` (библиотека берёт владение fd). Возвращает null, если TUN работает, иначе причину отказа (например, конфиг ещё не применён); fd тогда закрыт. |
 | `stopTun()` | Останавливает TUN и закрывает fd (идемпотентно). |
@@ -99,7 +102,7 @@ gpg --verify libmihomo-android-<tag>.aar.asc libmihomo-android-<tag>.aar
 ## Сборка из исходников
 
 ```sh
-git clone https://github.com/oviron/libmihomo-android.git
+git clone https://github.com/flint-proxy/libmihomo-android.git
 cd libmihomo-android
 
 export ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108
@@ -109,24 +112,7 @@ export ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108
 
 ## Экосистема Flint
 
-`libmihomo-android` используется в [Flint для Android](https://github.com/oviron/flint-android/blob/main/README.ru.md) и подходит для любого GPL-3.0 Android-приложения. Форки `mihomo` и `utls` — **временные наборы патчей**, существующие только пока апстрим отстаёт по конкретным фичам.
-
-```mermaid
-flowchart LR
-  FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
-  FA["<b>oviron/flint-android</b><br/>Android-клиент"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM --> MH["<b>oviron/mihomo</b><br/>временные патчи"]
-  MH --> UT["<b>oviron/utls</b><br/>временные патчи"]
-  MH -. "ребейз на теги" .-> UP["MetaCubeX/mihomo"]
-```
-
-| Репозиторий | Роль | Статус |
-| :--- | :--- | :--- |
-| **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)** | Нативный десктопный клиент (macOS AppKit, Windows WPF, Linux GTK 4) | Самостоятельный продукт |
-| **[oviron/flint-android](https://github.com/oviron/flint-android/blob/main/README.ru.md)** | Android-клиент (Flutter + Kotlin Material 3) | Самостоятельный продукт |
-| **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх mihomo | Самостоятельная библиотека |
-| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Патчи поверх `MetaCubeX/mihomo` | Временный форк до апстрима |
-| **[oviron/utls](https://github.com/oviron/utls/blob/oviron/README.ru.md)** | Firefox 158, Chrome 155, фикс P-256 key share и zstd CVE | Временный форк до апстрима |
+Часть [Flint](https://github.com/flint-proxy): приложения для macOS, Windows, Linux, Android и роутеров на двух ядрах, mihomo и Concord. Все репозитории и их связи — на [странице организации](https://github.com/flint-proxy#how-the-repositories-fit-together).
 
 ## Лицензия и безопасность
 

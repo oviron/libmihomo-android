@@ -11,7 +11,7 @@ import (
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 
-	"github.com/oviron/libmihomo-android/inbounds"
+	"github.com/flint-proxy/libmihomo-android/inbounds"
 )
 
 func handleStartListener() bool {

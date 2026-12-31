@@ -9,7 +9,7 @@ import (
 	"github.com/metacubex/mihomo/rules/common"
 	"github.com/metacubex/mihomo/rules/logic"
 
-	"github.com/oviron/libmihomo-android/geodb"
+	"github.com/flint-proxy/libmihomo-android/geodb"
 )
 
 // geoUse reads which geo databases and lists the raw config uses, the way

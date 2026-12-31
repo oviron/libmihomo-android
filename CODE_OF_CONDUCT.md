@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainers responsible for enforcement via
-[GitHub Private Security Advisories](https://github.com/oviron/libmihomo-android/security/advisories/new)
+[GitHub Private Security Advisories](https://github.com/flint-proxy/libmihomo-android/security/advisories/new)
 or by contacting the maintainer on GitHub (`@oviron`). All complaints will be
 reviewed and investigated promptly and fairly.
 

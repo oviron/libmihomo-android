@@ -19,11 +19,11 @@ import (
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 
-	"github.com/oviron/libmihomo-android/configgen"
-	"github.com/oviron/libmihomo-android/configload"
-	"github.com/oviron/libmihomo-android/dnsquery"
-	"github.com/oviron/libmihomo-android/geodb"
-	"github.com/oviron/libmihomo-android/inbounds"
+	"github.com/flint-proxy/libmihomo-android/configgen"
+	"github.com/flint-proxy/libmihomo-android/configload"
+	"github.com/flint-proxy/libmihomo-android/dnsquery"
+	"github.com/flint-proxy/libmihomo-android/geodb"
+	"github.com/flint-proxy/libmihomo-android/inbounds"
 )
 
 // Mihomo profile filename inside the consumer-supplied home directory.

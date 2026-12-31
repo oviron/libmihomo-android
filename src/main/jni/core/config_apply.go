@@ -8,8 +8,8 @@ import (
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/log"
 
-	"github.com/oviron/libmihomo-android/configgen"
-	"github.com/oviron/libmihomo-android/configload"
+	"github.com/flint-proxy/libmihomo-android/configgen"
+	"github.com/flint-proxy/libmihomo-android/configload"
 )
 
 func handleValidateConfig(path string) string {

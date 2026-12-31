@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/oviron/libmihomo-android/configload"
+	"github.com/flint-proxy/libmihomo-android/configload"
 )
 
 // getConfig sends mihomo's RawConfig, full of custom marshalers (ordered
