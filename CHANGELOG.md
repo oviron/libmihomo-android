@@ -11,7 +11,7 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ## [1.19.36-flint.3] — 2026-12-31
 
-The core is `oviron/mihomo v1.19.36-flint.2`. The API and `bridgeABI` (4) are
+The core is `oviron/mihomo v1.19.36-flint.3`. The API and `bridgeABI` (4) are
 unchanged.
 
 ### Fixed
@@ -21,6 +21,8 @@ unchanged.
 - HTTPUpgrade: `ed` in the path takes precedence over `max-early-data`.
 - The selected node of `select` and `url-test` groups is read and written
   without a data race.
+- A group leaves a dead node also when the node failed while a health check
+  was already running, and no longer holds on to nodes its provider replaced.
 
 ## [1.19.36-flint.2] — 2026-12-31
 

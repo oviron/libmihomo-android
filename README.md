@@ -72,7 +72,7 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
-| `v1.19.36-flint.3` | `v1.19.36-flint.2` | 4 |
+| `v1.19.36-flint.3` | `v1.19.36-flint.3` | 4 |
 | `v1.19.36-flint.2` | `v1.19.36-flint.1` | 4 |
 | `v1.19.36-flint.1` | `v1.19.36-flint.1` | 4 |
 | `v0.3.23` | `v1.19.36` | 4 |
