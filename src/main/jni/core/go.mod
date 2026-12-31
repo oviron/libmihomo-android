@@ -152,7 +152,7 @@ require (
 
 // Upstream mihomo with current browser fingerprints and the fixes for
 // Xray-core servers.
-replace github.com/metacubex/mihomo => github.com/flint-proxy/mihomo v1.19.36-flint.4
+replace github.com/metacubex/mihomo => github.com/flint-proxy/mihomo v1.19.36-flint.5
 
 // The uTLS of flint-proxy/mihomo: a replace in a dependency does not reach this module.
 replace github.com/metacubex/utls => github.com/flint-proxy/utls v1.9.0-oviron.6

@@ -72,6 +72,7 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 
 | Wrapper | mihomo core | `bridgeABI` |
 | :--- | :--- | :---: |
+| `v1.19.36-flint.5` | `v1.19.36-flint.5` | 4 |
 | `v1.19.36-flint.4` | `v1.19.36-flint.4` | 4 |
 | `v1.19.36-flint.3` | `v1.19.36-flint.3` | 4 |
 | `v1.19.36-flint.2` | `v1.19.36-flint.1` | 4 |
@@ -118,7 +119,7 @@ Pin an exact release version, download it during build, and add it as a file dep
 
 ```kotlin
 // app/build.gradle.kts
-val mihomoVersion = "1.19.36-flint.4"
+val mihomoVersion = "1.19.36-flint.5"
 val mihomoAar = layout.buildDirectory.file("libs/libmihomo-android-v$mihomoVersion.aar")
 
 val downloadMihomo = tasks.register("downloadMihomo") {
@@ -250,7 +251,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 `Clash.load` refuses a core of another ABI.
 
 > [!NOTE]
-> The version follows mihomo, not the API of the wrapper: pin an exact tag (`v1.19.36-flint.4`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
+> The version follows mihomo, not the API of the wrapper: pin an exact tag (`v1.19.36-flint.5`) and check `CHANGELOG.md` before upgrading. `bridgeABI()` increments on every breaking native boundary change.
 
 ## Building from Source
 

@@ -9,6 +9,18 @@ bump `bridgeABI`. Up to 0.3.23 the library had versions of its own.
 
 ## [Unreleased]
 
+## [1.19.36-flint.5] — 2026-12-31
+
+The core is `flint-proxy/mihomo v1.19.36-flint.5`, tested against Xray-core
+26.12.31. The API and `bridgeABI` (4) are unchanged.
+
+### Fixed
+
+- A node with `reality-opts` and no `client-version` reports Xray 26.12.31 to
+  the server. It reported 1.8.2, and a server with `minClientVer` answered with
+  its cover site. A server with a `maxClientVer` below 26.12.31 now needs
+  `client-version` in the profile.
+
 ## [1.19.36-flint.4] — 2026-12-31
 
 The core is `oviron/mihomo v1.19.36-flint.4`, tested against Xray-core
