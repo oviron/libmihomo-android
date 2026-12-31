@@ -29,12 +29,13 @@ updates:
           - minor
           - patch
     ignore:
-      - dependency-name: "github.com/metacubex/mihomo"
-        update-types:
-          - version-update:semver-major
+      # These are the core's own libraries: they move with a mihomo release, in
+      # the versions it was tested with. Security updates still come.
       - dependency-name: "github.com/metacubex/*"
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
   - package-ecosystem: gradle
     directory: /
     schedule:
