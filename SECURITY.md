@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report vulnerabilities privately through **GitHub Private Security Advisories**:
-https://github.com/oviron/libmihomo-android/security/advisories/new
+https://github.com/flint-proxy/libmihomo-android/security/advisories/new
 
 GitHub Security Advisories provide a private, HTTPS-encrypted channel and
 coordinated disclosure without relying on RSA-4096 PGP email encryption. If you

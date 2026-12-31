@@ -1,17 +1,17 @@
 <div align="center">
 
-# libmihomo-android
+<a href="https://github.com/flint-proxy"><img src="https://raw.githubusercontent.com/flint-proxy/.github/main/brand/banner-libmihomo-android.jpg" alt="libmihomo-android: the mihomo core as an Android library" width="100%"></a>
 
 **Standalone Android JNI library embedding `mihomo` (`libclash.so`, 16 KB page-aligned) with a Kotlin facade.**
 
 **English** · [Русский](README.ru.md)
 
 <p>
-  <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/github/v/release/oviron/libmihomo-android?include_prereleases&style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
-  <a href="https://github.com/oviron/libmihomo-android/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/libmihomo-android/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
-  <a href="https://github.com/oviron/libmihomo-android/releases"><img src="https://img.shields.io/badge/Android-API%2021%2B%20%C2%B7%2016%20KB%20aligned-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 21+ 16 KB aligned"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/releases"><img src="https://img.shields.io/github/v/release/flint-proxy/libmihomo-android?include_prereleases&style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/flint-proxy/libmihomo-android/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android/releases"><img src="https://img.shields.io/badge/Android-API%2021%2B%20%C2%B7%2016%20KB%20aligned-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 21+ 16 KB aligned"></a>
   <a href="https://github.com/MetaCubeX/mihomo"><img src="https://img.shields.io/badge/mihomo-v1.19.36-162B3D?style=flat-square" alt="mihomo v1.19.36"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/libmihomo-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/flint-proxy/libmihomo-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
 </p>
 
 <p>
@@ -31,11 +31,11 @@ Drop the `.aar` into any Android app that needs a configurable proxy core (VPN c
 
 The Kotlin facade exposes a small, typed API around mihomo's Go `//export` boundary plus lambda-friendly overloads for Kotlin code. It does not bake in proxy presets, routing strategies, or opinionated defaults; those belong to the host app.
 
-**Why this repo exists:** ClashMetaForAndroid uses an in-tree cgo bridge consumed only by its own APK, KaringX's `libclash-vpn-service` is closed-source ([issue #350](https://github.com/KaringX/karing/issues/350)), and [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) wraps v2ray rather than mihomo. This library was extracted from [oviron/flint-android](https://github.com/oviron/flint-android) (originally forked from FlClash) so any GPL-3.0 Android client can consume the same signed `.aar`.
+**Why this repo exists:** ClashMetaForAndroid uses an in-tree cgo bridge consumed only by its own APK, KaringX's `libclash-vpn-service` is closed-source ([issue #350](https://github.com/KaringX/karing/issues/350)), and [AndroidLibV2rayLite](https://github.com/2dust/AndroidLibV2rayLite) wraps v2ray rather than mihomo. This library was extracted from [flint-proxy/flint-android](https://github.com/flint-proxy/flint-android) (originally forked from FlClash) so any GPL-3.0 Android client can consume the same signed `.aar`.
 
 ## Core
 
-Each release embeds **[oviron/mihomo](https://github.com/oviron/mihomo)**: a release of [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) plus current browser TLS fingerprints (Firefox 158, Chrome 155) and fixes of interoperability with Xray-core 26.12.31 servers, each of them described in its [FORK.md](https://github.com/oviron/mihomo/blob/compat/FORK.md). A profile written for upstream mihomo works unchanged.
+Each release embeds **[flint-proxy/mihomo](https://github.com/flint-proxy/mihomo)**: a release of [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) plus current browser TLS fingerprints (Firefox 158, Chrome 155) and fixes of interoperability with Xray-core 26.12.31 servers, each of them described in its [FORK.md](https://github.com/flint-proxy/mihomo/blob/compat/FORK.md). A profile written for upstream mihomo works unchanged.
 
 A release is tagged `v<mihomo>-flint.<n>`: the upstream version of mihomo, then our build on it.
 
@@ -93,7 +93,7 @@ Public key fingerprint (OpenPGP): `1139 C91B 6525 883E 6783 DCF0 4A94 DA48 8A4C 
 | `v0.1.3` | `v1.19.25` | 1 |
 | `v0.1.2` | `v1.19.24` | 1 |
 
-Up to `v0.3.23` the wrapper had versions of its own and embedded upstream mihomo. Its prereleases `v0.3.x-compat.N` and `v0.3.x-full.N` embedded two builds of oviron/mihomo; `compat` is what every release embeds now, `full` ended with `v0.3.23-full.3`.
+Up to `v0.3.23` the wrapper had versions of its own and embedded upstream mihomo. Its prereleases `v0.3.x-compat.N` and `v0.3.x-full.N` embedded two builds of flint-proxy/mihomo; `compat` is what every release embeds now, `full` ended with `v0.3.23-full.3`.
 
 </details>
 
@@ -129,7 +129,7 @@ val downloadMihomo = tasks.register("downloadMihomo") {
     doLast {
         val target = mihomoAar.get().asFile
         target.parentFile.mkdirs()
-        val url = "https://github.com/oviron/libmihomo-android/releases/download/v$mihomoVersion/libmihomo-android-v$mihomoVersion.aar"
+        val url = "https://github.com/flint-proxy/libmihomo-android/releases/download/v$mihomoVersion/libmihomo-android-v$mihomoVersion.aar"
         target.outputStream().use { out ->
             uri(url).toURL().openStream().use { it.copyTo(out) }
         }
@@ -202,7 +202,7 @@ Clash.stopTun()
 - Every `Clash.*` call returns immediately; Go work executes on goroutines.
 - Callbacks (`TunInterface.protect`, `TunInterface.resolverProcess`, `InvokeInterface.onResult`) run on Go worker threads attached to the JVM — never block them with slow I/O.
 - `Clash.load` must succeed before any other method; other methods call `Clash.assertReady()` and throw `IllegalStateException` otherwise.
-- Full production reference consumer: **[oviron/flint-android](https://github.com/oviron/flint-android)**.
+- Full production reference consumer: **[flint-proxy/flint-android](https://github.com/flint-proxy/flint-android)**.
 
 ## API Reference
 
@@ -257,7 +257,7 @@ above except `validateFilter` (since v0.3.19), `fenceConfig` and
 ## Building from Source
 
 ```sh
-git clone https://github.com/oviron/libmihomo-android.git
+git clone https://github.com/flint-proxy/libmihomo-android.git
 cd libmihomo-android
 
 export ANDROID_NDK=$HOME/Library/Android/sdk/ndk/28.0.13004108
@@ -269,24 +269,7 @@ See [MAINTENANCE.md](MAINTENANCE.md) for the release pipeline, GPG key rotation,
 
 ## Flint Ecosystem
 
-`libmihomo-android` powers [Flint for Android](https://github.com/oviron/flint-android) and is usable independently by any GPL-3.0 Android app. The `mihomo` and `utls` forks below are **temporary patchsets** maintained only while upstream catches up on specific features.
-
-```mermaid
-flowchart LR
-  FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
-  FA["<b>oviron/flint-android</b><br/>Android app"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM --> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
-  MH --> UT["<b>oviron/utls</b><br/>temporary patchset"]
-  MH -. "rebased onto" .-> UP["MetaCubeX/mihomo"]
-```
-
-| Repository | Role | Lifecycle |
-| :--- | :--- | :--- |
-| **[oviron/flint](https://github.com/oviron/flint)** | Native desktop client (macOS AppKit, Windows WPF, Linux GTK 4) | Standalone app |
-| **[oviron/flint-android](https://github.com/oviron/flint-android)** | Android client (Flutter + Kotlin Material 3) | Standalone app |
-| **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)** | Standalone Android JNI `.aar` library wrapping mihomo | Standalone library |
-| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Patchset on `MetaCubeX/mihomo` | Temporary upstream bridge |
-| **[oviron/utls](https://github.com/oviron/utls)** | Firefox 158, Chrome 155, P-256 key-share & zstd CVE fixes | Temporary upstream bridge |
+Part of [Flint](https://github.com/flint-proxy): apps for macOS, Windows, Linux, Android and routers on two cores, mihomo and Concord. The [organization page](https://github.com/flint-proxy#how-the-repositories-fit-together) shows every repository and what depends on what.
 
 ## License & Security
 

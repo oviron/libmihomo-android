@@ -44,7 +44,7 @@ gradle/, gradlew, gradlew.bat
 src/main/AndroidManifest.xml # Empty library manifest
 src/main/kotlin/             # Kotlin facade (Clash.kt)
 src/main/jni/core/           # Go bridge sources — module
-                             #   github.com/oviron/libmihomo-android, depends
+                             #   github.com/flint-proxy/libmihomo-android, depends
                              #   on metacubex/mihomo via go.mod
 src/main/jniLibs/<abi>/      # Build artifacts — populated by build-native.sh,
                              #   gitignored
@@ -52,7 +52,7 @@ consumer-rules.pro           # R8/proguard rules shipped with the .aar
 oviron-signing.pub.asc       # Maintainer GPG public key
 ```
 
-The Go module path is `github.com/oviron/libmihomo-android`; internal packages
+The Go module path is `github.com/flint-proxy/libmihomo-android`; internal packages
 (`platform`, `tun`) live as subdirectories of `src/main/jni/core/`.
 
 ## How a release is made
@@ -67,7 +67,7 @@ Tags matching `v*` trigger the `release.yml` workflow:
 6. GPG-signs the `.aar` (`.aar.asc`) and hybrid-signs it with Ed25519 +
    ML-DSA-65 (`.aar.sig` via `tools/sign-aar` and `oviron-signing-hybrid.pub`).
 7. Runs Flint's contract of the cores on an emulator with that `.aar`
-   (`core-contract.yaml` in oviron/flint-android); a red one stops the release.
+   (`core-contract.yaml` in flint-proxy/flint-android); a red one stops the release.
 8. Creates a GitHub Release with five files attached (`.aar`, `.aar.sha256`,
    `.aar.asc`, `.aar.sig`, `.metadata.json`).
 
@@ -90,17 +90,17 @@ gh run watch
 
 ## How a new mihomo comes in
 
-The core is [oviron/mihomo](https://github.com/oviron/mihomo), upstream mihomo
+The core is [flint-proxy/mihomo](https://github.com/flint-proxy/mihomo), upstream mihomo
 with our fixes. `go.mod` requires the upstream module and replaces it, and
 `metacubex/utls` with it: a replace in a dependency does not reach this module.
-When oviron/mihomo cuts a new tag:
+When flint-proxy/mihomo cuts a new tag:
 
 1. Update `go.mod` and rebuild:
 
    ```sh
    cd src/main/jni/core
    go mod edit -require=github.com/metacubex/mihomo@vUPSTREAM \
-     -replace=github.com/metacubex/mihomo=github.com/oviron/mihomo@vUPSTREAM-flint.N
+     -replace=github.com/metacubex/mihomo=github.com/flint-proxy/mihomo@vUPSTREAM-flint.N
    # the uTLS of that tag: go mod edit -json there, "Replace"
    go mod tidy
    cd ../../../..
@@ -170,8 +170,8 @@ CI uses the key via GitHub Actions secrets `GPG_PRIVATE_KEY` (armored secret
 key) and `GPG_PASSPHRASE`. To rotate:
 
 1. Generate new GPG key: `gpg --full-generate-key`.
-2. `gh secret set GPG_PRIVATE_KEY --repo oviron/libmihomo-android < secret.asc`
-3. `gh secret set GPG_PASSPHRASE --repo oviron/libmihomo-android`
+2. `gh secret set GPG_PRIVATE_KEY --repo flint-proxy/libmihomo-android < secret.asc`
+3. `gh secret set GPG_PASSPHRASE --repo flint-proxy/libmihomo-android`
 4. Replace `oviron-signing.pub.asc` with the new public key.
 5. Announce in the next release notes, ideally with a cross-signature from the
    old key.
@@ -206,13 +206,13 @@ To rotate or provision for a fork before cutting a release tag:
 
 ### Signing libconcord-android
 
-`oviron/libconcord-android` has no keys: `sign-concord.yml` here signs its `.aar` after
+`flint-proxy/libconcord-android` has no keys: `sign-concord.yml` here signs its `.aar` after
 checking the attestation from that repository. For a published release:
 
 ```sh
-gh workflow run sign-concord.yml -R oviron/libmihomo-android -f tag=vX.Y.Z-flint.N
-gh run download <run id> -R oviron/libmihomo-android -n signatures -D signatures
-gh release upload vX.Y.Z-flint.N signatures/* -R oviron/libconcord-android
+gh workflow run sign-concord.yml -R flint-proxy/libmihomo-android -f tag=vX.Y.Z-flint.N
+gh run download <run id> -R flint-proxy/libmihomo-android -n signatures -D signatures
+gh release upload vX.Y.Z-flint.N signatures/* -R flint-proxy/libconcord-android
 ```
 
 ## Verifying releases at build time
@@ -229,7 +229,7 @@ val downloadMihomo = tasks.register("downloadMihomo") {
     doLast {
         val target = mihomoAar.get().asFile
         target.parentFile.mkdirs()
-        val url = "https://github.com/oviron/libmihomo-android/releases/download/v$mihomoVersion/libmihomo-android-v$mihomoVersion.aar"
+        val url = "https://github.com/flint-proxy/libmihomo-android/releases/download/v$mihomoVersion/libmihomo-android-v$mihomoVersion.aar"
         target.outputStream().use { out ->
             uri(url).toURL().openStream().use { it.copyTo(out) }
         }
