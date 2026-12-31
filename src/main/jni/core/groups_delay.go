@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"sync"
 
+	"github.com/flint-proxy/libmihomo-android/grouptest"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/common/utils"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
-	"github.com/flint-proxy/libmihomo-android/grouptest"
 )
 
 // GroupDelay is one measured member, keyed the way the app keys its delays.

@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/flint-proxy/libmihomo-android/selection"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/profile/cachefile"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
-	"github.com/flint-proxy/libmihomo-android/selection"
 	"golang.org/x/sync/semaphore"
 )
 
